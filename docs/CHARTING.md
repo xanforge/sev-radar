@@ -392,7 +392,7 @@ calendar/news, server-push alerts with the tab closed, Deriv volume/delta.
 
 ## Providers: forex / metals / indices / commodities (2026-12-15)
 - **Deriv (public, free):** full active range — 25 forex pairs, XAU/XAG/XPT/XPD metals, 12 OTC indices, synthetics.
-- **Stooq (public delayed, free):** forex majors/crosses, metals, commodity futures (WTI/Brent/gas/copper/grains), world indices. Intraday floor M5, aggregated up. Note: Stooq returned empty responses from the build network on 2026-12-15; verify from production.
+- **Stooq (public delayed, free):** forex majors/crosses, metals, commodity futures (WTI/Brent/gas/copper/grains), world indices. Intraday floor M5, aggregated up. Note: Stooq returned HTTP 403 from both the build network and Vercel production on 2026-12-15 (likely now requires a free Stooq API key); rows honestly show unavailable until that is sorted. Deriv full range is the working public feed.
 - **OANDA / Saxo / FOREX.com / Pepperstone:** no legal unauthenticated candle feed exists — each requires the account holder's own API credentials. Adapters are implemented and credential-ready; until env vars are set the API returns `503 setup_required` naming the missing vars (never fake candles, no scraping/geo-evasion):
   - OANDA v20: `OANDA_API_TOKEN`, `OANDA_ENV=practice|live` (48 forex pairs incl. exotics, metals, energy, indices).
   - Saxo OpenAPI: `SAXO_ACCESS_TOKEN`, `SAXO_ENV=sim|live` (instrument keyword resolved to Uic, then chart samples).
