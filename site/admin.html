@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0b0e14">
+<title>Admin — SEV Radar</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><div class="wrap"><nav><div class="logo">SEV<span>●</span>RADAR</div>
+<div class="links"><a href="/">Home</a><a href="/chart">Chart</a><a href="/dashboard">Dashboard</a><a href="/#pricing">Pricing</a></div></nav></div></header>
+<main class="wrap">
+<section><h2>Admin</h2><p class="sub" id="who">Loading…</p>
+<div class="msg" id="msg" style="display:none"></div>
+<div class="grid" id="overview"></div></section>
+
+<section><h2>Orders</h2><p class="sub">Verify only against the actual bank/Grey statement. Verifying activates/extends the subscription (stacking).</p>
+<div id="orders">—</div></section>
+
+<section><h2>Activation codes</h2>
+<p class="sub">Codes are shown once and stored hashed only. Use them to activate paid users after manual Grey/bank payment if you prefer codes over direct order verification, or for comps/promos.</p>
+<div class="row">
+<label>Plan<select id="code-plan"><option value="radar">Radar</option><option value="pro">Radar Pro</option></select></label>
+<label>Duration (days)<input id="code-days" type="number" value="30" min="1" max="3650"></label>
+<label>Count<input id="code-count" type="number" value="1" min="1" max="100"></label>
+<label>Max uses each<input id="code-uses" type="number" value="1" min="1" max="1000"></label>
+<label>Code expires (optional)<input id="code-expires" type="date"></label>
+</div>
+<button class="btn" id="gen-codes">Generate codes</button>
+<div id="new-codes"></div>
+<div id="codes" style="margin-top:16px">—</div></section>
+
+<section><h2>Users</h2><div id="users">—</div></section>
+
+<section><h2>Linked Telegram users</h2><div id="tg-users">—</div></section>
+
+<section><h2>Audit log</h2>
+<div class="row">
+<label>Filter action<input id="audit-action" placeholder="e.g. order_verified"></label>
+<label>Filter actor<input id="audit-actor" placeholder="email"></label>
+<label>Filter target<input id="audit-target" placeholder="id / reference"></label>
+</div>
+<button class="btn ghost" id="audit-load">Load / filter audit</button>
+<div id="audit" style="margin-top:12px">—</div></section>
+</main>
+<footer><div class="wrap">SEV Radar admin. Every action here is audit-logged.</div></footer>
+<script src="/common.js"></script><script src="/admin.js"></script>
+</body></html>

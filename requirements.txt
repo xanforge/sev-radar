@@ -1,0 +1,3 @@
+# Only needed for the Deriv public WebSocket feed.
+# Binance klines + scanner core are stdlib-only.
+websockets>=12

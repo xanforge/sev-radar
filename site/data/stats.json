@@ -1,0 +1,346 @@
+{
+  "generated_at": "2026-12-14T22:56:19.301513+00:00",
+  "source": {
+    "state": "state/sev-radar-state.json",
+    "proof_log": "state/proof-log.jsonl"
+  },
+  "overall": {
+    "alerts": 2,
+    "pending_retest": 0,
+    "triggered_open": 0,
+    "triggered_total": 2,
+    "tp_hit": 0,
+    "sl_hit": 2,
+    "expired": 0,
+    "resolved": 2,
+    "winrate": 0.0,
+    "avg_rr_alerted": 53.51,
+    "realized_r_total": -2.0,
+    "realized_r_avg": -1.0,
+    "profit_factor_r": 0.0
+  },
+  "voided_invalid_bug": 6,
+  "by_market": {
+    "CRASH300N": {
+      "alerts": 1,
+      "pending_retest": 0,
+      "triggered_open": 0,
+      "triggered_total": 1,
+      "tp_hit": 0,
+      "sl_hit": 1,
+      "expired": 0,
+      "resolved": 1,
+      "winrate": 0.0,
+      "avg_rr_alerted": 103.47,
+      "realized_r_total": -1.0,
+      "realized_r_avg": -1.0,
+      "profit_factor_r": 0.0
+    },
+    "Volatility 100 (1s)": {
+      "alerts": 1,
+      "pending_retest": 0,
+      "triggered_open": 0,
+      "triggered_total": 1,
+      "tp_hit": 0,
+      "sl_hit": 1,
+      "expired": 0,
+      "resolved": 1,
+      "winrate": 0.0,
+      "avg_rr_alerted": 3.55,
+      "realized_r_total": -1.0,
+      "realized_r_avg": -1.0,
+      "profit_factor_r": 0.0
+    }
+  },
+  "by_category": {
+    "boom-crash": {
+      "alerts": 1,
+      "pending_retest": 0,
+      "triggered_open": 0,
+      "triggered_total": 1,
+      "tp_hit": 0,
+      "sl_hit": 1,
+      "expired": 0,
+      "resolved": 1,
+      "winrate": 0.0,
+      "avg_rr_alerted": 103.47,
+      "realized_r_total": -1.0,
+      "realized_r_avg": -1.0,
+      "profit_factor_r": 0.0
+    },
+    "unknown": {
+      "alerts": 1,
+      "pending_retest": 0,
+      "triggered_open": 0,
+      "triggered_total": 1,
+      "tp_hit": 0,
+      "sl_hit": 1,
+      "expired": 0,
+      "resolved": 1,
+      "winrate": 0.0,
+      "avg_rr_alerted": 3.55,
+      "realized_r_total": -1.0,
+      "realized_r_avg": -1.0,
+      "profit_factor_r": 0.0
+    }
+  },
+  "by_grade": {
+    "A": {
+      "alerts": 1,
+      "pending_retest": 0,
+      "triggered_open": 0,
+      "triggered_total": 1,
+      "tp_hit": 0,
+      "sl_hit": 1,
+      "expired": 0,
+      "resolved": 1,
+      "winrate": 0.0,
+      "avg_rr_alerted": 3.55,
+      "realized_r_total": -1.0,
+      "realized_r_avg": -1.0,
+      "profit_factor_r": 0.0
+    },
+    "B": {
+      "alerts": 1,
+      "pending_retest": 0,
+      "triggered_open": 0,
+      "triggered_total": 1,
+      "tp_hit": 0,
+      "sl_hit": 1,
+      "expired": 0,
+      "resolved": 1,
+      "winrate": 0.0,
+      "avg_rr_alerted": 103.47,
+      "realized_r_total": -1.0,
+      "realized_r_avg": -1.0,
+      "profit_factor_r": 0.0
+    }
+  },
+  "by_model": {
+    "SNRC1": {
+      "alerts": 2,
+      "pending_retest": 0,
+      "triggered_open": 0,
+      "triggered_total": 2,
+      "tp_hit": 0,
+      "sl_hit": 2,
+      "expired": 0,
+      "resolved": 2,
+      "winrate": 0.0,
+      "avg_rr_alerted": 53.51,
+      "realized_r_total": -2.0,
+      "realized_r_avg": -1.0,
+      "profit_factor_r": 0.0
+    }
+  },
+  "by_direction": {
+    "buy": {
+      "alerts": 1,
+      "pending_retest": 0,
+      "triggered_open": 0,
+      "triggered_total": 1,
+      "tp_hit": 0,
+      "sl_hit": 1,
+      "expired": 0,
+      "resolved": 1,
+      "winrate": 0.0,
+      "avg_rr_alerted": 103.47,
+      "realized_r_total": -1.0,
+      "realized_r_avg": -1.0,
+      "profit_factor_r": 0.0
+    },
+    "sell": {
+      "alerts": 1,
+      "pending_retest": 0,
+      "triggered_open": 0,
+      "triggered_total": 1,
+      "tp_hit": 0,
+      "sl_hit": 1,
+      "expired": 0,
+      "resolved": 1,
+      "winrate": 0.0,
+      "avg_rr_alerted": 3.55,
+      "realized_r_total": -1.0,
+      "realized_r_avg": -1.0,
+      "profit_factor_r": 0.0
+    }
+  },
+  "by_freshness": {
+    "unknown": {
+      "alerts": 2,
+      "pending_retest": 0,
+      "triggered_open": 0,
+      "triggered_total": 2,
+      "tp_hit": 0,
+      "sl_hit": 2,
+      "expired": 0,
+      "resolved": 2,
+      "winrate": 0.0,
+      "avg_rr_alerted": 53.51,
+      "realized_r_total": -2.0,
+      "realized_r_avg": -1.0,
+      "profit_factor_r": 0.0
+    }
+  },
+  "proof_log": {
+    "alert_events": 9,
+    "outcome_events": 2,
+    "outcomes_by_status": {
+      "sl-hit": 2
+    }
+  },
+  "sample_note": "Only 2 resolved alert(s) so far \u2014 too small for any accuracy claim. Target: 30+ timestamped alerts with outcomes before quoting a hit rate.",
+  "backtest": {
+    "generated_at": "2026-12-14T22:40:48.120038+00:00",
+    "params": {
+      "count_requested": 2000,
+      "min_rr": 3.0,
+      "step": 1,
+      "spread_bps": 2.0,
+      "slippage_bps": 1.0,
+      "fee_r": 0.02,
+      "pending_expiry_hours": 72,
+      "open_expiry_hours": 168
+    },
+    "markets": [
+      "BOOM500",
+      "EURUSD",
+      "GER40",
+      "Volatility 100",
+      "Volatility 100 (1s)",
+      "XAUUSD"
+    ],
+    "overall": {
+      "signals": 19,
+      "trades_closed": 15,
+      "wins": 1,
+      "losses": 14,
+      "winrate": 0.0667,
+      "avg_r": -1.068,
+      "expectancy_r": -1.068,
+      "total_r": -16.02,
+      "profit_factor": 0.11,
+      "max_drawdown_r": 16.02,
+      "tp_hit": 1,
+      "sl_hit": 14,
+      "expired_pending": 3,
+      "expired_open": 0,
+      "unresolved_end_of_data": 1
+    },
+    "by_grade": {
+      "A": {
+        "signals": 15,
+        "trades_closed": 12,
+        "wins": 0,
+        "losses": 12,
+        "winrate": 0.0,
+        "avg_r": -1.255,
+        "expectancy_r": -1.255,
+        "total_r": -15.06,
+        "profit_factor": 0.0,
+        "max_drawdown_r": 15.06,
+        "tp_hit": 0,
+        "sl_hit": 12,
+        "expired_pending": 2,
+        "expired_open": 0,
+        "unresolved_end_of_data": 1
+      },
+      "B": {
+        "signals": 4,
+        "trades_closed": 3,
+        "wins": 1,
+        "losses": 2,
+        "winrate": 0.3333,
+        "avg_r": -0.32,
+        "expectancy_r": -0.32,
+        "total_r": -0.96,
+        "profit_factor": 0.673,
+        "max_drawdown_r": 2.94,
+        "tp_hit": 1,
+        "sl_hit": 2,
+        "expired_pending": 1,
+        "expired_open": 0,
+        "unresolved_end_of_data": 0
+      }
+    },
+    "by_model": {
+      "QM": {
+        "signals": 3,
+        "trades_closed": 2,
+        "wins": 0,
+        "losses": 2,
+        "winrate": 0.0,
+        "avg_r": -1.29,
+        "expectancy_r": -1.29,
+        "total_r": -2.58,
+        "profit_factor": 0.0,
+        "max_drawdown_r": 2.58,
+        "tp_hit": 0,
+        "sl_hit": 2,
+        "expired_pending": 1,
+        "expired_open": 0,
+        "unresolved_end_of_data": 0
+      },
+      "SNRC1": {
+        "signals": 16,
+        "trades_closed": 13,
+        "wins": 1,
+        "losses": 12,
+        "winrate": 0.0769,
+        "avg_r": -1.034,
+        "expectancy_r": -1.034,
+        "total_r": -13.44,
+        "profit_factor": 0.128,
+        "max_drawdown_r": 13.44,
+        "tp_hit": 1,
+        "sl_hit": 12,
+        "expired_pending": 2,
+        "expired_open": 0,
+        "unresolved_end_of_data": 1
+      }
+    },
+    "by_freshness": {
+      "fresh": {
+        "signals": 12,
+        "trades_closed": 9,
+        "wins": 1,
+        "losses": 8,
+        "winrate": 0.1111,
+        "avg_r": -0.887,
+        "expectancy_r": -0.887,
+        "total_r": -7.99,
+        "profit_factor": 0.199,
+        "max_drawdown_r": 7.99,
+        "tp_hit": 1,
+        "sl_hit": 8,
+        "expired_pending": 2,
+        "expired_open": 0,
+        "unresolved_end_of_data": 1
+      },
+      "unknown": {
+        "signals": 7,
+        "trades_closed": 6,
+        "wins": 0,
+        "losses": 6,
+        "winrate": 0.0,
+        "avg_r": -1.339,
+        "expectancy_r": -1.339,
+        "total_r": -8.03,
+        "profit_factor": 0.0,
+        "max_drawdown_r": 8.03,
+        "tp_hit": 0,
+        "sl_hit": 6,
+        "expired_pending": 1,
+        "expired_open": 0,
+        "unresolved_end_of_data": 0
+      }
+    },
+    "caveats": [
+      "Heuristic scanner: QM/SNRC1/engulfing detection from raw candles is approximate and not yet validated against hand-marked charts.",
+      "Short history: Deriv public feed caps at ~2000 candles/request (~3 weeks of M15); Binance at 1000. Sample sizes are small and regime-dependent \u2014 not a performance claim.",
+      "Costs are modelled (half-spread+slippage per side, flat fee in R), not broker fills. Real spread on indices/boom-crash varies by session. SL distances are often tiny, so modelled costs can push a stopped trade beyond -1R.",
+      "One trade at a time per market, 48h dedupe, SL-first same-candle rule: deliberately conservative, still not live execution.",
+      "Past simulated results do not predict future results. Education only \u2014 not financial advice."
+    ]
+  }
+}

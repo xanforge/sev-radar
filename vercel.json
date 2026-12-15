@@ -1,0 +1,48 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/cron/expire",
+      "schedule": "0 3 * * *"
+    }
+  ],
+  "functions": {
+    "api/handler.js": {
+      "maxDuration": 30
+    },
+    "api/candles.js": {
+      "maxDuration": 30
+    }
+  },
+  "outputDirectory": "site",
+  "rewrites": [
+    {
+      "source": "/api/candles",
+      "destination": "/api/candles"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "/api/handler?__sev_path=:path*"
+    },
+    {
+      "destination": "/dashboard.html",
+      "source": "/dashboard"
+    },
+    {
+      "destination": "/admin.html",
+      "source": "/admin"
+    },
+    {
+      "destination": "/login.html",
+      "source": "/login"
+    },
+    {
+      "destination": "/login.html?mode=register",
+      "source": "/register"
+    },
+    {
+      "source": "/chart",
+      "destination": "/chart.html"
+    }
+  ]
+}

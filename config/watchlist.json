@@ -1,0 +1,449 @@
+{
+  "comment": "SEV Radar watchlist. source: deriv (public WS) or binance (public klines). chain=[HTF storyline, breakout TF, entry TF]. category: synthetics|boom-crash|metals|forex|indices|crypto. tier 1=core, 2=extended. All Deriv symbols verified live via active_symbols + M15 candles 2026-12-14. Forex/indices/metals close nights/weekends: scheduler warns on stale candles and skips alerting when the latest closed candle is too old (see feeds.staleness). Edit freely; scheduler reads this every run.",
+  "markets": [
+    {
+      "symbol": "R_100",
+      "display": "Volatility 100",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "synthetics",
+      "tier": 1
+    },
+    {
+      "symbol": "R_75",
+      "display": "Volatility 75",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "synthetics",
+      "tier": 1
+    },
+    {
+      "symbol": "R_50",
+      "display": "Volatility 50",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "synthetics",
+      "tier": 1
+    },
+    {
+      "symbol": "R_25",
+      "display": "Volatility 25",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "synthetics",
+      "tier": 1
+    },
+    {
+      "symbol": "1HZ100V",
+      "display": "Volatility 100 (1s)",
+      "source": "deriv",
+      "chain": [
+        "H4",
+        "H1",
+        "M15"
+      ],
+      "category": "synthetics",
+      "tier": 1
+    },
+    {
+      "symbol": "BOOM500",
+      "display": "BOOM500",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "boom-crash",
+      "tier": 1
+    },
+    {
+      "symbol": "CRASH500",
+      "display": "CRASH500",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "boom-crash",
+      "tier": 1
+    },
+    {
+      "symbol": "BOOM1000",
+      "display": "BOOM1000",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "boom-crash",
+      "tier": 2
+    },
+    {
+      "symbol": "CRASH1000",
+      "display": "CRASH1000",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "boom-crash",
+      "tier": 2
+    },
+    {
+      "symbol": "BOOM300N",
+      "display": "BOOM300N",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "boom-crash",
+      "tier": 2
+    },
+    {
+      "symbol": "CRASH300N",
+      "display": "CRASH300N",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "boom-crash",
+      "tier": 2
+    },
+    {
+      "symbol": "BOOM150N",
+      "display": "BOOM150N",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "boom-crash",
+      "tier": 2
+    },
+    {
+      "symbol": "CRASH150N",
+      "display": "CRASH150N",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "boom-crash",
+      "tier": 2
+    },
+    {
+      "symbol": "frxXAUUSD",
+      "display": "XAUUSD",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "metals",
+      "tier": 1
+    },
+    {
+      "symbol": "frxXAGUSD",
+      "display": "XAGUSD",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "metals",
+      "tier": 1
+    },
+    {
+      "symbol": "frxEURUSD",
+      "display": "EURUSD",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "forex",
+      "tier": 1
+    },
+    {
+      "symbol": "frxGBPUSD",
+      "display": "GBPUSD",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "forex",
+      "tier": 1
+    },
+    {
+      "symbol": "frxUSDJPY",
+      "display": "USDJPY",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "forex",
+      "tier": 1
+    },
+    {
+      "symbol": "frxAUDUSD",
+      "display": "AUDUSD",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "forex",
+      "tier": 2
+    },
+    {
+      "symbol": "frxUSDCAD",
+      "display": "USDCAD",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "forex",
+      "tier": 2
+    },
+    {
+      "symbol": "frxUSDCHF",
+      "display": "USDCHF",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "forex",
+      "tier": 2
+    },
+    {
+      "symbol": "frxNZDUSD",
+      "display": "NZDUSD",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "forex",
+      "tier": 2
+    },
+    {
+      "symbol": "frxEURGBP",
+      "display": "EURGBP",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "forex",
+      "tier": 2
+    },
+    {
+      "symbol": "frxEURJPY",
+      "display": "EURJPY",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "forex",
+      "tier": 2
+    },
+    {
+      "symbol": "frxGBPJPY",
+      "display": "GBPJPY",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "forex",
+      "tier": 2
+    },
+    {
+      "symbol": "OTC_GDAXI",
+      "display": "GER40",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "indices",
+      "tier": 1
+    },
+    {
+      "symbol": "OTC_DJI",
+      "display": "US30",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "indices",
+      "tier": 1
+    },
+    {
+      "symbol": "OTC_NDX",
+      "display": "NAS100",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "indices",
+      "tier": 1
+    },
+    {
+      "symbol": "OTC_SPC",
+      "display": "SPX500",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "indices",
+      "tier": 1
+    },
+    {
+      "symbol": "OTC_FTSE",
+      "display": "UK100",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "indices",
+      "tier": 2
+    },
+    {
+      "symbol": "OTC_N225",
+      "display": "JP225",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "indices",
+      "tier": 2
+    },
+    {
+      "symbol": "OTC_AS51",
+      "display": "AUS200",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "indices",
+      "tier": 2
+    },
+    {
+      "symbol": "OTC_SX5E",
+      "display": "Euro50",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "indices",
+      "tier": 2
+    },
+    {
+      "symbol": "OTC_FCHI",
+      "display": "France40",
+      "source": "deriv",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "indices",
+      "tier": 2
+    },
+    {
+      "symbol": "BTCUSDT",
+      "display": "BTC/USDT",
+      "source": "binance",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "crypto",
+      "tier": 1
+    },
+    {
+      "symbol": "ETHUSDT",
+      "display": "ETH/USDT",
+      "source": "binance",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "crypto",
+      "tier": 1
+    },
+    {
+      "symbol": "SOLUSDT",
+      "display": "SOL/USDT",
+      "source": "binance",
+      "chain": [
+        "D1",
+        "H4",
+        "M15"
+      ],
+      "category": "crypto",
+      "tier": 1
+    }
+  ]
+}

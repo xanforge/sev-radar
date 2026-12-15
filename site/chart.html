@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131722">
+<title>SEV Radar Chart — Storyline, Engulfing, DOL</title>
+<meta name="description" content="SEV charting platform: HTF storyline/CRT bias, body-close breakout, engulfing zone, QM/SNRC entry, DOL target, replay and walk-forward backtest. Education only.">
+<link rel="stylesheet" href="css/chart.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="index.html" aria-label="SEV Radar home">SEV<span>●</span>RADAR <small>CHART</small></a>
+  <div class="top-actions">
+    <span id="tierBadge" class="badge tier">FREE</span>
+    <span id="demoBadge" class="badge demo" hidden>DEMO</span>
+    <span id="staleBadge" class="badge demo" hidden>STALE</span>
+    <span id="syncBadge" class="badge sync" title="Settings persistence">LOCAL</span>
+    <span id="statusLine" class="status" role="status">Loading…</span>
+    <a id="upgradeBtn" class="btn primary small" href="index.html#pricing">Upgrade</a>
+  </div>
+</header>
+
+<div class="toolbar" aria-label="Chart controls">
+  <label class="control grow symbol-control"><span class="sr-only">Market</span>
+    <span class="symbol-search"><span aria-hidden="true">⌕</span><input id="symbolSearch" type="text" list="symbolList" placeholder="Search symbol…" autocomplete="off" aria-label="Search symbol"><datalist id="symbolList"></datalist></span>
+    <select id="symbolSelect" aria-label="Market"></select>
+  </label>
+  <label class="control">Provider
+    <select id="providerFilter" aria-label="Price provider">
+      <option value="all">All providers</option>
+      <option value="deriv">Deriv</option>
+      <option value="binance">Binance</option>
+      <option value="coinbase">Coinbase · Radar</option>
+      <option value="kraken">Kraken · Radar</option>
+      <option value="okx">OKX · Radar</option>
+      <option value="kucoin">KuCoin · Radar</option>
+      <option value="gate">Gate.io · Radar</option>
+      <option value="mexc">MEXC · Radar</option>
+      <option value="bitstamp">Bitstamp · Radar</option>
+      <option value="bybit">Bybit · Radar</option>
+    </select>
+  </label>
+  <div class="tf-group" id="tfGroup" role="group" aria-label="Timeframe"></div>
+  <label class="control">Type
+    <select id="chartTypeSelect" aria-label="Chart type">
+      <option value="candles">Candles</option>
+      <option value="heikin">Heikin Ashi · Radar</option>
+      <option value="bars">Bars · Radar</option>
+      <option value="line">Line</option>
+      <option value="area">Area · Radar</option>
+    </select>
+  </label>
+  <button id="indicatorsBtn" class="btn ghost" type="button" title="Indicators">ƒx Indicators</button>
+  <button id="alertBtn" class="btn ghost" type="button" title="Price alerts">⏰ Alert</button>
+  <button id="sevBtn" class="btn primary" type="button">SEV scan</button>
+  <details class="toolbar-menu">
+    <summary class="btn ghost">⚙ Overlays</summary>
+    <div class="menu-card">
+      <label>Chain
+        <select id="chainSelect" aria-label="SEV timeframe chain">
+          <option value="D1,H4,M15">D1 → H4 → M15</option>
+          <option value="H4,H1,M15">H4 → H1 → M15</option>
+          <option value="H1,M15,M5">H1 → M15 → M5</option>
+        </select>
+      </label>
+      <label title="Off by default — draw your own levels first"><input type="checkbox" id="sevOverlayToggle"> SEV overlay</label>
+      <label><input type="checkbox" id="msnrToggle"> MSNR levels</label>
+      <label><input type="checkbox" id="sessionsToggle"> Sessions</label>
+      <label><input type="checkbox" id="magnetToggle" checked> Magnet</label>
+      <label><input type="checkbox" id="syncCrossToggle" checked> Sync crosshair</label>
+    </div>
+  </details>
+  <label class="control">Layout
+    <select id="layoutSelect" aria-label="Chart layout">
+      <option value="1">1 pane</option>
+      <option value="2">2 panes · Radar</option>
+      <option value="4">4 panes · Radar</option>
+    </select>
+  </label>
+  <button id="snapshotBtn" class="btn ghost" type="button" title="Download chart PNG (Pro)">Snapshot</button>
+  <button id="shareBtn" class="btn ghost" type="button" title="Copy share link (Pro)">Share</button>
+  <button id="fullscreenBtn" class="btn ghost icon-only" type="button" title="Fullscreen (F)" aria-label="Fullscreen">⛶</button>
+  <button id="refreshBtn" class="btn ghost icon-only" type="button" title="Reload candles + check alerts" aria-label="Refresh">↻</button>
+  <button id="replayBtn" class="btn ghost" type="button" title="Replay (Radar)">Replay</button>
+</div>
+
+<main class="layout">
+  <section class="chart-wrap">
+    <div class="draw-tools" id="drawTools" role="toolbar" aria-label="Drawing tools">
+      <button type="button" data-tool="cursor" class="active" title="Cursor / pan (click a drawing to select, drag to move)">✥</button>
+      <button type="button" data-tool="select" title="Select / move drawing">⬚</button>
+      <button type="button" data-tool="measure" title="Measure: price, %, bars, time (2 clicks)">↔</button>
+      <button type="button" data-tool="trendline" title="Trendline (2 clicks)">╱</button>
+      <button type="button" data-tool="ray" title="Ray (2 clicks)">↗</button>
+      <button type="button" data-tool="horizontal" title="Horizontal level">─</button>
+      <button type="button" data-tool="rect" title="Rectangle / zone (2 clicks; select it for fixed-range profile)">▭</button>
+      <button type="button" data-tool="fib" title="Fib retracement (2 clicks)">≋</button>
+      <button type="button" data-tool="text" title="Text note">T</button>
+      <button type="button" data-tool="avwap" title="Anchored VWAP: click the anchor candle">⚓</button>
+      <button type="button" data-tool="vertical" title="Vertical line">│</button>
+      <button type="button" data-tool="hray" title="Horizontal ray">⇢</button>
+      <button type="button" data-tool="channel" title="Parallel channel (3 clicks)">⫽</button>
+      <button type="button" data-tool="ellipse" title="Ellipse (2 clicks)">◯</button>
+      <button type="button" data-tool="arrow" title="Arrow (2 clicks)">➶</button>
+      <button type="button" data-tool="fibext" title="Fib extension (3 clicks)">ƒx</button>
+      <button type="button" data-tool="longpos" title="Long position: entry, stop, target (3 clicks)">L↑</button>
+      <button type="button" data-tool="shortpos" title="Short position: entry, stop, target (3 clicks)">S↓</button>
+      <button type="button" data-tool="eraser" title="Eraser (click a drawing)">⌫</button>
+      <button type="button" class="rail-sep" id="undoBtn" title="Undo drawing (Ctrl+Z)">↩</button>
+      <button type="button" id="redoBtn" title="Redo drawing (Ctrl+Y)">↪</button>
+      <button type="button" id="deleteDrawing" title="Delete selected drawing (Del)">🗑</button>
+      <button type="button" id="clearDrawings" title="Clear all drawings for this symbol">✕</button>
+    </div>
+    <div class="chart-main">
+      <div id="paneGrid" class="pane-grid layout-1">
+        <div class="chart-box" id="mainPane">
+          <div id="ohlcReadout" class="ohlc">—</div>
+          <canvas id="chart"></canvas>
+        </div>
+      </div>
+    <div id="replayBar" class="replay-bar" hidden>
+      <button id="rpBack" type="button" title="Step back">⏮</button>
+      <button id="rpPlay" type="button" title="Play / pause">▶</button>
+      <button id="rpFwd" type="button" title="Step forward">⏭</button>
+      <label>Speed
+        <select id="rpSpeed">
+          <option value="1000">1×</option>
+          <option value="500" selected>2×</option>
+          <option value="200">5×</option>
+          <option value="80">12×</option>
+        </select>
+      </label>
+      <input id="rpSlider" type="range" min="30" max="100" value="70" aria-label="Replay position">
+      <span id="rpLabel" class="status"></span>
+      <button id="rpSev" type="button" class="btn ghost small">SEV scan here</button>
+      <button id="rpExit" type="button" class="btn ghost small">Exit replay</button>
+    </div>
+      <p class="hint">Drag to pan · scroll / pinch to zoom · click a drawing to select + drag to move (drag its dots to reshape) · drawings persist per symbol. Chart starts clean — SEV/MSNR/session/indicator overlays are off until you enable them. Settings save in this browser and sync to your account when logged in.</p>
+    </div>
+  </section>
+
+  <aside class="side" id="sideRail">
+    <nav class="rail-tabs" aria-label="Chart panels">
+      <button type="button" data-panel-tab="watch" class="active">Watch</button>
+      <button type="button" data-panel-tab="sev">SEV</button>
+      <button type="button" data-panel-tab="compare">Compare</button>
+      <button type="button" data-panel-tab="screen">Screen</button>
+      <button type="button" data-panel-tab="depth">Depth</button>
+      <button type="button" data-panel-tab="trade">Trade</button>
+      <button type="button" data-panel-tab="tools">Tools</button>
+    </nav>
+    <section class="panel" id="sevPanel" data-panel="sev">
+      <h2>SEV overlay</h2>
+      <div id="sevSummary" class="sev-summary">No scan yet. Pick a market, then “Run SEV overlay”.</div>
+      <ul id="sevReasons" class="reasons"></ul>
+      <p class="small">Forward projection only: where price may return to, what invalidates it, where liquidity sits. No storyline = no trade.</p>
+    </section>
+
+
+    <section class="panel" data-panel="watch">
+      <h2>Watchlist</h2>
+      <div id="watchlist" class="watchlist"></div>
+      <div class="row">
+        <select id="wlSource" aria-label="Watchlist source">
+          <option value="deriv">Deriv</option>
+          <option value="binance">Binance</option>
+          <option value="coinbase">Coinbase</option>
+          <option value="kraken">Kraken</option>
+          <option value="okx">OKX</option>
+          <option value="kucoin">KuCoin</option>
+          <option value="gate">Gate.io</option>
+          <option value="mexc">MEXC</option>
+          <option value="bitstamp">Bitstamp</option>
+          <option value="bybit">Bybit</option>
+        </select>
+        <input id="wlSymbol" type="text" placeholder="Symbol e.g. frxXAUUSD / BTCUSDT" aria-label="Watchlist symbol">
+        <button id="wlAdd" type="button" class="btn ghost small">Add</button>
+        <button id="wlAddCurrent" type="button" class="btn ghost small">+ Current</button>
+        <button id="wlRefresh" type="button" class="btn ghost small">↻ Prices</button>
+      </div>
+      <p class="small">Last price + day change from the candles API. Click a row to load it.</p>
+    </section>
+
+    <section class="panel" data-panel="watch">
+      <h2>Price alerts</h2>
+      <div class="row">
+        <input id="alertPrice" type="number" step="any" placeholder="Alert price" aria-label="Alert price">
+        <button id="alertAdd" type="button" class="btn ghost small">Add alert</button>
+        <button id="alertFromDrawing" type="button" class="btn ghost small" title="Alert at the selected horizontal drawing">From selected level</button>
+      </div>
+      <div id="alertList" class="alert-list"></div>
+      <div class="row">
+        <label><input type="checkbox" id="alertSound" checked> Sound</label>
+        <label><input type="checkbox" id="alertNotify" checked> Browser notification</label>
+        <label><input type="checkbox" id="alertRepeat"> Repeat</label>
+        <label>Poll s <input type="number" id="alertPoll" value="30" min="10" max="600"></label>
+        <button id="notifyPerm" type="button" class="btn ghost small">Enable notifications</button>
+      </div>
+      <p class="small">Alerts check on refresh and by polling <b>while this page is open</b> — there is no server push, so a closed tab cannot alert you.</p>
+    </section>
+
+    <section class="panel" data-panel="tools">
+      <h2>Indicators</h2>
+      <div class="row">
+        <label>Template
+          <select id="indTemplate">
+            <option value="">— indicator templates —</option>
+            <option value="sev">SEV preset (optional)</option>
+            <option value="trend">Trend (SMA/EMA/BB)</option>
+            <option value="momentum">Momentum (RSI/MACD/ATR)</option>
+            <option value="orderflow">Volume / order flow (profile, VWAP, delta)</option>
+            <option value="minimal">Minimal (price only)</option>
+          </select>
+        </label>
+      </div>
+      <div class="ind-grid" id="indGrid">
+        <label><input type="checkbox" data-ind="sma"> SMA <input type="number" data-param="sma" value="50" min="2" max="400"> <input type="color" data-color="sma" value="#e8b64c"></label>
+        <label><input type="checkbox" data-ind="ema"> EMA <input type="number" data-param="ema" value="21" min="2" max="400"> <input type="color" data-color="ema" value="#5aa7ff"></label>
+        <label><input type="checkbox" data-ind="vwap"> Session VWAP <input type="color" data-color="vwap" value="#b78bff"></label>
+        <label><input type="checkbox" data-ind="avwap"> Anchored VWAP <input type="color" data-color="avwap" value="#ff9f43"> <span class="small" id="avwapNote">(⚓ tool sets anchor)</span></label>
+        <label><input type="checkbox" data-ind="bb"> Bollinger <input type="number" data-param="bb" value="20" min="2" max="200"> / <input type="number" data-param="bbMult" value="2" step="0.5" min="0.5" max="5"> <input type="color" data-color="bb" value="#5aa7ff"></label>
+        <label><input type="checkbox" data-ind="volume"> Volume pane + MA <input type="number" data-param="volMa" value="20" min="2" max="200"></label>
+        <label><input type="checkbox" data-ind="profile"> Volume profile
+          <select id="profileMode" aria-label="Volume profile range">
+            <option value="visible">Visible range</option>
+            <option value="fixed">Last N bars</option>
+            <option value="selected">Selected rectangle</option>
+          </select>
+          N <input type="number" id="profileBars" value="100" min="10" max="1000">
+          bins <input type="number" id="profileBins" value="24" min="6" max="80">
+        </label>
+        <label><input type="checkbox" data-ind="delta"> Delta + cumulative pane <input type="color" data-color="delta" value="#35d99a"></label>
+        <label><input type="checkbox" data-ind="rsi"> RSI pane <input type="number" data-param="rsi" value="14" min="2" max="100"> <input type="color" data-color="rsi" value="#e8b64c"></label>
+        <label><input type="checkbox" data-ind="macd"> MACD pane <input type="number" data-param="macdFast" value="12" min="2" max="100">/<input type="number" data-param="macdSlow" value="26" min="3" max="200">/<input type="number" data-param="macdSignal" value="9" min="2" max="100"> <input type="color" data-color="macd" value="#5aa7ff"></label>
+        <label><input type="checkbox" data-ind="hma"> Hull MA <span class="lock">Radar</span> <input type="number" data-param="hma" value="20" min="2" max="400"> <input type="color" data-color="hma" value="#ff9f43"></label>
+        <label><input type="checkbox" data-ind="vwma"> VWMA <span class="lock">Radar</span> <input type="number" data-param="vwma" value="20" min="2" max="400"> <input type="color" data-color="vwma" value="#35d99a"></label>
+        <label><input type="checkbox" data-ind="donchian"> Donchian <span class="lock">Radar</span> <input type="number" data-param="donchian" value="20" min="2" max="400"> <input type="color" data-color="donchian" value="#5aa7ff"></label>
+        <label><input type="checkbox" data-ind="keltner"> Keltner <span class="lock">Radar</span> <input type="number" data-param="keltner" value="20" min="2" max="200">/<input type="number" data-param="keltnerMult" value="2" step="0.5" min="0.5" max="5"> <input type="color" data-color="keltner" value="#b78bff"></label>
+        <label><input type="checkbox" data-ind="supertrend"> Supertrend <span class="lock">Radar</span> <input type="number" data-param="supertrend" value="10" min="2" max="100">/<input type="number" data-param="supertrendMult" value="3" step="0.5" min="0.5" max="10"> <input type="color" data-color="supertrend" value="#35d99a"></label>
+        <label><input type="checkbox" data-ind="ichimoku"> Ichimoku <span class="lock">Radar</span> <input type="color" data-color="ichimoku" value="#e8b64c"></label>
+        <label><input type="checkbox" data-ind="pivots"> Pivot points <span class="lock">Radar</span> <input type="color" data-color="pivots" value="#9aa3b2"></label>
+        <label><input type="checkbox" data-ind="stochastic"> Stochastic pane <span class="lock">Radar</span> <input type="number" data-param="stochastic" value="14" min="2" max="100"> <input type="color" data-color="stochastic" value="#5aa7ff"></label>
+        <label><input type="checkbox" data-ind="cci"> CCI pane <span class="lock">Radar</span> <input type="number" data-param="cci" value="20" min="2" max="200"> <input type="color" data-color="cci" value="#e8b64c"></label>
+        <label><input type="checkbox" data-ind="williams"> Williams %R pane <span class="lock">Radar</span> <input type="number" data-param="williams" value="14" min="2" max="100"> <input type="color" data-color="williams" value="#b78bff"></label>
+        <label><input type="checkbox" data-ind="obv"> OBV pane <span class="lock">Pro</span> <input type="color" data-color="obv" value="#35d99a"></label>
+        <label><input type="checkbox" data-ind="mfi"> MFI pane <span class="lock">Pro</span> <input type="number" data-param="mfi" value="14" min="2" max="100"> <input type="color" data-color="mfi" value="#ff9f43"></label>
+        <label><input type="checkbox" data-ind="atr"> ATR pane <input type="number" data-param="atr" value="14" min="2" max="100"> <input type="color" data-color="atr" value="#b78bff"></label>
+      </div>
+      <p class="small" id="volumeNote">Volume profile / VWAP / delta need real volume. Binance carries taker-buy volume, so delta is real there; Deriv has none — volume/delta not available on this feed, and SEV volume grading stays neutral. Nothing is fabricated from candle colour.</p>
+    </section>
+
+
+    <section class="panel" data-panel="tools">
+      <h2>Templates &amp; layouts</h2>
+      <div class="row">
+        <input id="tplName" type="text" placeholder="Template name" aria-label="Template name">
+        <button id="tplSave" type="button" class="btn ghost small">Save current</button>
+      </div>
+      <div class="row">
+        <select id="tplSelect" aria-label="Saved templates"></select>
+        <button id="tplLoad" type="button" class="btn ghost small">Load</button>
+        <button id="tplDelete" type="button" class="btn ghost small">Delete</button>
+      </div>
+      <div class="row">
+        <button id="tplExport" type="button" class="btn ghost small">Export JSON</button>
+        <label class="btn ghost small file-btn">Import JSON
+          <input id="tplImport" type="file" accept="application/json,.json" hidden>
+        </label>
+      </div>
+      <p class="small">A template stores symbol/TF, layout + panes, indicators + colours, drawings, chart settings and SEV parameters.</p>
+    </section>
+
+    <section class="panel" data-panel="tools">
+      <h2>Chart settings</h2>
+      <div class="settings-grid" id="chartSettings">
+        <label>Up candle <input type="color" data-set="upColor" value="#35d99a"></label>
+        <label>Down candle <input type="color" data-set="downColor" value="#ff3b57"></label>
+        <label>Up wick <input type="color" data-set="wickUpColor" value="#35d99a"></label>
+        <label>Down wick <input type="color" data-set="wickDownColor" value="#ff3b57"></label>
+        <label>Background <input type="color" data-set="background" value="#101216"></label>
+        <label>Grid <input type="color" data-set="gridColor" value="#1c212b"></label>
+        <label>Axis text <input type="color" data-set="textColor" value="#9aa3b2"></label>
+        <label>Line width <input type="number" data-set="lineWidth" value="1.4" step="0.2" min="0.5" max="5"></label>
+        <label>Candle width <input type="number" data-set="candleWidth" value="0.65" step="0.05" min="0.2" max="1"></label>
+        <label>Timezone
+          <select data-set="timezone" data-timezone-select data-default="UTC" data-include-local="1" aria-label="Timezone"></select>
+        </label>
+        <label>Price scale
+          <select data-set="scale">
+            <option value="linear">Linear</option>
+            <option value="log">Log</option>
+          </select>
+        </label>
+        <label>Asia session <input type="color" data-session-color="asia" value="#5aa7ff"></label>
+        <label>London session <input type="color" data-session-color="london" value="#e8b64c"></label>
+        <label>NY session <input type="color" data-session-color="ny" value="#b78bff"></label>
+        <label>Session opacity <input type="number" data-set="sessionOpacity" value="0.07" step="0.01" min="0" max="0.4"></label>
+      </div>
+      <button id="settingsReset" type="button" class="btn ghost small">Reset chart + SEV settings</button>
+      <p class="small" id="syncNote">Saved in this browser; when logged in, also synced to your account (newer copy wins).</p>
+    </section>
+
+    <section class="panel" data-panel="sev">
+      <h2>SEV parameters</h2>
+      <div class="settings-grid" id="sevParams">
+        <label>Min RR (grade A) <input type="number" data-sev="minRR" value="3" step="0.5" min="0.5" max="100"></label>
+        <label>Grade filter
+          <select data-sev="gradeFilter">
+            <option value="A,B">A + B</option>
+            <option value="A">A only</option>
+            <option value="B">B only</option>
+          </select>
+        </label>
+        <label>Storyline lookback <input type="number" data-sev="storylineLookback" value="30" min="5" max="200"></label>
+        <label>CRT lookback <input type="number" data-sev="crtLookback" value="20" min="5" max="200"></label>
+        <label>Engulfing lookback <input type="number" data-sev="engulfingLookback" value="40" min="2" max="200"></label>
+        <label>QM swing left <input type="number" data-sev="qmSwingLeft" value="2" min="1" max="10"></label>
+        <label>QM swing right <input type="number" data-sev="qmSwingRight" value="2" min="1" max="10"></label>
+        <label>MSNR tolerance ×ATR <input type="number" data-sev="msnrToleranceMult" value="0.1" step="0.05" min="0" max="2"></label>
+        <label>MSNR max uses <input type="number" data-sev="msnrMaxUses" value="2" min="1" max="5"></label>
+        <label>DOL mode
+          <select data-sev="dolMode">
+            <option value="farthest">Farthest liquidity</option>
+            <option value="nearest">Nearest liquidity</option>
+          </select>
+        </label>
+        <label>Volume grading weight <input type="number" data-sev="volumeWeight" value="1" step="0.25" min="0" max="3"></label>
+        <label>Pending expiry bars <input type="number" data-sev="expiryBars" value="96" min="1" max="2000"></label>
+        <label>Fees bps/side <input type="number" data-sev="feesBps" value="0" min="0"></label>
+        <label>Slippage bps <input type="number" data-sev="slippageBps" value="0" min="0"></label>
+        <label>Spread bps <input type="number" data-sev="spreadBps" value="0" min="0"></label>
+      </div>
+      <p class="small">These feed the SEV overlay scan and the backtest defaults. Volume weight 0 disables volume grading (and its grade cap).</p>
+    </section>
+
+        <section class="panel" data-panel="compare" id="comparePanel">
+      <h2>Provider compare <span class="lock">Radar</span></h2>
+      <p class="small">Same crypto asset across public spot feeds. USD and USDT quotes are labelled separately — they are not identical. Click a row to load that provider.</p>
+      <div class="row">
+        <select id="compareAsset" aria-label="Compare asset"></select>
+        <button id="compareRun" type="button" class="btn primary small">Compare providers</button>
+      </div>
+      <div class="row">
+        <select id="compareSource" aria-label="Compare overlay provider"></select>
+        <select id="compareSymbol" aria-label="Compare overlay symbol"></select>
+        <button id="compareOverlayBtn" type="button" class="btn ghost small">Overlay %</button>
+        <button id="compareClearBtn" type="button" class="btn ghost small">Clear</button>
+      </div>
+      <div id="compareResults" class="table-wrap"><p class="small">No compare run yet.</p></div>
+    </section>
+
+    <section class="panel" data-panel="screen" id="screenerPanel">
+      <h2>Screener <span class="lock">Radar</span></h2>
+      <p class="small">Scans the current timeframe across listed markets using public candles. Change/RSI/EMA trend are descriptive, not signals.</p>
+      <div class="row">
+        <input id="screenerQuery" type="text" placeholder="Filter symbol/provider" aria-label="Screener filter">
+        <select id="screenerSort" aria-label="Screener sort">
+          <option value="change">Sort: change</option>
+          <option value="volume">Sort: volume</option>
+          <option value="rsi">Sort: RSI</option>
+          <option value="symbol">Sort: symbol</option>
+        </select>
+        <button id="screenerRun" type="button" class="btn primary small">Run screener</button>
+      </div>
+      <div id="screenerResults" class="table-wrap"><p class="small">No screener run yet.</p></div>
+    </section>
+
+    <section class="panel" data-panel="depth" id="depthPanel">
+      <h2>Depth, tape &amp; derivatives</h2>
+      <p class="small">Depth/trades are Radar. Funding, options and global aggregates are Pro. Spot funding does not exist; perpetual data is labelled as such.</p>
+      <div class="row">
+        <button id="depthRun" type="button" class="btn primary small">Load depth + tape</button>
+        <button id="fundingRun" type="button" class="btn ghost small">Funding · Pro</button>
+        <button id="optionsRun" type="button" class="btn ghost small">Options · Pro</button>
+        <button id="globalRun" type="button" class="btn ghost small">Global · Pro</button>
+      </div>
+      <div id="depthResults"><p class="small">Nothing loaded. Deriv public feed has no order book/tape in this integration.</p></div>
+    </section>
+
+    <section class="panel" data-panel="trade" id="paperPanel">
+      <h2>Paper trading &amp; risk <span class="lock">Pro</span></h2>
+      <p class="small">Local simulation only — no broker, no real orders. Fills use the latest loaded candle close; check feed delay before trusting a fill.</p>
+      <div class="bt-grid">
+        <label>Balance <input id="paperBalance" type="number" value="1000" min="1" step="any"></label>
+        <label>Risk % <input id="riskPct" type="number" value="1" min="0.01" max="100" step="0.25"></label>
+        <label>Entry <input id="paperEntry" type="number" step="any" placeholder="latest close"></label>
+        <label>Stop <input id="paperStop" type="number" step="any"></label>
+        <label>Target <input id="paperTarget" type="number" step="any"></label>
+        <label>Units <input id="paperUnits" type="number" step="any" placeholder="auto from risk"></label>
+      </div>
+      <div class="row">
+        <button id="riskCalc" type="button" class="btn ghost small">Calculate size</button>
+        <button id="paperLong" type="button" class="btn primary small">Paper long</button>
+        <button id="paperShort" type="button" class="btn ghost small">Paper short</button>
+      </div>
+      <div id="paperResults"><p class="small">No paper position.</p></div>
+    </section>
+
+    <section class="panel" data-panel="trade" id="journalPanel">
+      <h2>Trade journal <span class="lock">Pro</span></h2>
+      <div class="row">
+        <input id="journalNote" type="text" placeholder="Note for current market/setup" aria-label="Journal note">
+        <button id="journalAdd" type="button" class="btn ghost small">Add entry</button>
+        <button id="journalExport" type="button" class="btn ghost small">Export CSV</button>
+      </div>
+      <div id="journalList" class="journal-list"><p class="small">No journal entries yet.</p></div>
+    </section>
+
+    <section class="panel" data-panel="tools" id="objectsPanel">
+      <h2>Drawing objects</h2>
+      <p class="small">Select, lock, hide, clone or restyle your own drawings. Locked drawings cannot be moved or erased.</p>
+      <div class="row">
+        <label>Colour <input id="drawingColor" type="color" value="#e8b64c"></label>
+        <label>Width <input id="drawingWidth" type="number" value="1.6" min="0.5" max="6" step="0.2"></label>
+        <label><input id="drawingDashed" type="checkbox"> Dashed</label>
+        <button id="drawingStyleApply" type="button" class="btn ghost small">Apply to selected</button>
+      </div>
+      <div id="objectList" class="object-list"><p class="small">No drawings on this market yet.</p></div>
+      <div class="row">
+        <button id="csvExport" type="button" class="btn ghost small">Export candles CSV · Pro</button>
+      </div>
+      <p class="small">Shortcuts: F fullscreen · R refresh · 1–9 timeframe · Ctrl/Cmd+Z undo · Ctrl/Cmd+Y redo · Del delete selected · Esc cancel tool.</p>
+      <p class="small">Unavailable honestly: server push alerts while tab closed, footprint/order-book history, economic calendar/news, and broker execution are not integrated. Deriv volume/delta is unavailable on the public feed.</p>
+    </section>
+
+<section class="panel" id="btPanel" data-panel="trade">
+      <h2>Walk-forward backtest</h2>
+      <p class="small">Steps LTF bars, scans only on candles closed by that moment (no lookahead), pending-retest fill, same-candle SL first. Past results do not predict future results.</p>
+      <div class="bt-grid">
+        <label>Min RR <input id="btMinRR" type="number" value="3" step="0.5" min="1"></label>
+        <label>Grades
+          <select id="btGrades">
+            <option value="A,B" selected>A + B</option>
+            <option value="A">A only</option>
+            <option value="B">B only</option>
+          </select>
+        </label>
+        <label>Fees bps/side <input id="btFees" type="number" value="0" step="1" min="0"></label>
+        <label>Slippage bps <input id="btSlippage" type="number" value="0" step="1" min="0"></label>
+        <label>Spread bps <input id="btSpread" type="number" value="0" step="1" min="0"></label>
+        <label>Pending expiry bars <input id="btExpiry" type="number" value="96" min="1"></label>
+        <label>Last N LTF bars <input id="btBars" type="number" value="1000" min="100" max="1000" step="50"></label>
+      </div>
+      <div class="row">
+        <button id="btRun" class="btn primary" type="button">Run backtest · Pro</button>
+        <button id="btSweep" class="btn ghost" type="button">Parameter sweep · Pro</button>
+      </div>
+      <p class="small">Sweep tries Min RR 2/3/4/5 × grades A/A+B on the same walk-forward rules. It ranks history only — it is not a prediction and overfitting is a real risk.</p>
+      <div id="btSweepResults"></div>
+      <span id="btStatus" class="status"></span>
+      <div id="btResults"></div>
+      <canvas id="equityCanvas" width="520" height="140" hidden></canvas>
+      <div class="bt-export" hidden id="btExport">
+        <button id="btCsv" type="button" class="btn ghost small">Export trades CSV</button>
+        <button id="btJson" type="button" class="btn ghost small">Export JSON</button>
+      </div>
+      <div id="btTrades" class="trades"></div>
+    </section>
+  </aside>
+</main>
+
+<nav class="mobile-nav" aria-label="Mobile chart navigation">
+  <button type="button" data-mobile-panel="chart" class="active">Chart</button>
+  <button type="button" data-mobile-panel="watch">Watch</button>
+  <button type="button" data-mobile-panel="sev">SEV</button>
+  <button type="button" data-mobile-panel="compare">Compare</button>
+  <button type="button" data-mobile-panel="trade">Trade</button>
+  <button type="button" data-mobile-panel="tools">Tools</button>
+</nav>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<footer>
+  SEV Radar by Blxkhearted Xvn · Structure Engulfing Volume. Education only — not financial advice.
+  Scanner output is a rules-based projection, not a signal guarantee. Validate every level on your own chart.
+  <span id="demoFoot"></span>
+</footer>
+
+<script src="js/sev-engine.js"></script>
+<script src="/common.js"></script><script src="js/chart-app.js"></script>
+</body>
+</html>
