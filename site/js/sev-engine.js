@@ -1704,6 +1704,216 @@
     };
   }
 
+  // ------------------------------------------------------- live streaming
+  // Pure helpers for the chart's live layer. Historical candles load via
+  // /api/candles; then ticks/kline updates mutate the forming candle and
+  // roll a new candle at the timeframe boundary. Credential brokers are
+  // polled through the authenticated server API (tokens never reach the
+  // browser); public feeds stream directly over WebSocket.
+  var LIVE_TF_INTERVAL = { M1:'1m', M3:'3m', M5:'5m', M15:'15m', M30:'30m',
+    H1:'1h', H2:'2h', H4:'4h', H6:'6h', H12:'12h', D1:'1d', W1:'1w' };
+  function liveStreamSpec(source, symbol, tf) {
+    symbol = String(symbol || '');
+    var poll = { mode:'poll', source:source, symbol:symbol, tf:tf,
+      pollSeconds: source === 'stooq' ? 20 : 5,
+      delayed: source === 'stooq' };
+    var ws = function (url, subscribe, ping, pingSeconds) {
+      return { mode:'websocket', source:source, symbol:symbol, tf:tf,
+        url:url, subscribe:subscribe || null, ping:ping || null,
+        pingSeconds:pingSeconds || 25, pollSeconds:5, delayed:false };
+    };
+    switch (source) {
+      case 'deriv':
+        return ws('wss://api.derivws.com/trading/v1/options/ws/public',
+          { ticks:symbol, subscribe:1 }, { ping:1 }, 30);
+      case 'binance':
+        return ws('wss://data-stream.binance.vision/ws/' +
+          symbol.toLowerCase() + '@kline_' + (LIVE_TF_INTERVAL[tf] || '15m'));
+      case 'coinbase':
+        return ws('wss://ws-feed.exchange.coinbase.com',
+          { type:'subscribe', product_ids:[symbol], channels:['ticker'] });
+      case 'kraken': {
+        var pair = symbol.replace(/USD$/, '');
+        if (pair === 'XBT') pair = 'BTC';
+        return ws('wss://ws.kraken.com/v2', { method:'subscribe',
+          params:{ channel:'ticker', symbol:[pair + '/USD'] } },
+          { method:'ping' }, 30);
+      }
+      case 'okx':
+        return ws('wss://ws.okx.com:8443/ws/v5/public',
+          { op:'subscribe', args:[{ channel:'tickers', instId:symbol }] },
+          'ping', 20);
+      case 'gate':
+        return ws('wss://api.gateio.ws/ws/v4/', { time:0,
+          channel:'spot.tickers', event:'subscribe', payload:[symbol] },
+          { time:0, channel:'spot.ping' }, 20);
+      case 'bitstamp':
+        return ws('wss://ws.bitstamp.net', { event:'bts:subscribe',
+          data:{ channel:'live_trades_' + symbol.toLowerCase() } });
+      case 'bybit':
+        return ws('wss://stream.bybit.com/v5/public/spot',
+          { op:'subscribe', args:['tickers.' + symbol] },
+          { op:'ping' }, 20);
+      case 'mexc':
+        return ws('wss://wbs.mexc.com/ws', { method:'SUBSCRIPTION',
+          params:['spot@public.miniTicker.v3.api@' + symbol] },
+          { method:'PING' }, 20);
+      default:
+        // kucoin (token-issued WS), stooq (delayed CSV), oanda, saxo,
+        // forexcom, pepperstone (account credentials stay server-side).
+        return poll;
+    }
+  }
+  function num(v) { var n = Number(v); return isFinite(n) ? n : null; }
+  function tickEvent(price, time, qty, takerBuyQty) {
+    price = num(price);
+    if (price == null || price <= 0) return null;
+    var t = num(time);
+    if (t != null && t > 1e12) t = t / 1000;
+    return { type:'tick', price:price,
+      time:t == null ? Date.now() / 1000 : t,
+      qty:num(qty), takerBuyQty:num(takerBuyQty) };
+  }
+  function parseLiveMessage(source, raw) {
+    var d = raw;
+    if (typeof raw === 'string') {
+      if (raw === 'pong') return { type:'pong' };
+      try { d = JSON.parse(raw); } catch (_) { return null; }
+    }
+    if (!d || typeof d !== 'object') return null;
+    switch (source) {
+      case 'deriv':
+        if (d.tick) return tickEvent(d.tick.quote, d.tick.epoch);
+        if (d.ohlc) return { type:'candle', candle:{
+          time:num(d.ohlc.open_time), open:num(d.ohlc.open),
+          high:num(d.ohlc.high), low:num(d.ohlc.low),
+          close:num(d.ohlc.close), volume:0 } };
+        if (d.pong || d.msg_type === 'ping') return { type:'pong' };
+        return null;
+      case 'binance':
+        if (d.k) return { type:'candle', candle:{
+          time:num(d.k.t) / 1000, open:num(d.k.o), high:num(d.k.h),
+          low:num(d.k.l), close:num(d.k.c), volume:num(d.k.v) || 0,
+          takerBuyVolume:num(d.k.V) || 0,
+          delta:2 * (num(d.k.V) || 0) - (num(d.k.v) || 0) } };
+        return null;
+      case 'coinbase':
+        if (d.type === 'ticker') return tickEvent(d.price,
+          Date.parse(d.time) / 1000, d.last_size);
+        return null;
+      case 'kraken':
+        if (d.channel === 'heartbeat' || d.method === 'pong') {
+          return { type:'pong' };
+        }
+        if (d.channel === 'ticker' && d.data && d.data[0]) {
+          return tickEvent(d.data[0].last,
+            d.data[0].timestamp ? Date.parse(d.data[0].timestamp) / 1000 : null);
+        }
+        return null;
+      case 'okx':
+        if (d.event === 'subscribe') return { type:'subscribed' };
+        if (d.data && d.data[0]) return tickEvent(d.data[0].last,
+          d.data[0].ts, d.data[0].lastSz);
+        return null;
+      case 'gate':
+        if (d.channel === 'spot.pong') return { type:'pong' };
+        if (d.result && d.result.last != null) {
+          return tickEvent(d.result.last,
+            d.result.time_ms || (d.time ? d.time * 1000 : null));
+        }
+        return null;
+      case 'bitstamp':
+        if (d.event === 'trade' && d.data) {
+          return tickEvent(d.data.price, d.data.timestamp, d.data.amount,
+            Number(d.data.type) === 0 ? d.data.amount : 0);
+        }
+        return null;
+      case 'bybit':
+        if (d.op === 'pong' || d.ret_msg === 'pong') return { type:'pong' };
+        if (d.data && d.data.lastPrice != null) {
+          return tickEvent(d.data.lastPrice, d.ts);
+        }
+        return null;
+      case 'mexc': {
+        var m = d.d || d.data || {};
+        if (d.msg === 'PONG' || d.method === 'PONG') return { type:'pong' };
+        return tickEvent(m.c != null ? m.c : m.price, m.t || d.t);
+      }
+      default:
+        return null;
+    }
+  }
+  // Apply one tick to the forming candle (mutates a copy of the tail).
+  // Returns {candles, changed, appended, candle} — appended=true when a
+  // new timeframe bucket started. Late ticks from a closed bucket and
+  // non-positive prices are ignored; gaps step on the existing grid so
+  // weekly/daily alignment from the provider is preserved.
+  function applyLiveTick(candles, tick, tfSeconds) {
+    if (!candles || !candles.length || !tick || !tfSeconds) {
+      return { candles:candles || [], changed:false, appended:false };
+    }
+    var price = num(tick.price), time = num(tick.time);
+    if (price == null || price <= 0) {
+      return { candles:candles, changed:false, appended:false };
+    }
+    if (time == null) time = Date.now() / 1000;
+    if (time > 1e12) time = time / 1000;
+    var out = candles.slice();
+    var last = Object.assign({}, out[out.length - 1]);
+    var lastTime = tsec(last);
+    if (time < lastTime) {
+      return { candles:candles, changed:false, appended:false };
+    }
+    var appended = false;
+    if (time >= lastTime + tfSeconds) {
+      var steps = Math.floor((time - lastTime) / tfSeconds);
+      last = { time:lastTime + steps * tfSeconds, open:price, high:price,
+        low:price, close:price, volume:0 };
+      if (tick.takerBuyQty != null) { last.takerBuyVolume = 0; last.delta = 0; }
+      out.push(last);
+      appended = true;
+    } else {
+      last.close = price;
+      if (price > last.high) last.high = price;
+      if (price < last.low) last.low = price;
+      out[out.length - 1] = last;
+    }
+    var qty = num(tick.qty);
+    if (qty != null && qty > 0) {
+      last.volume = (Number(last.volume) || 0) + qty;
+      var tb = num(tick.takerBuyQty);
+      if (tb != null) {
+        last.takerBuyVolume = (Number(last.takerBuyVolume) || 0) + tb;
+        last.delta = 2 * last.takerBuyVolume - last.volume;
+      }
+    }
+    return { candles:out, changed:true, appended:appended, candle:last };
+  }
+  // Merge freshly-polled candles into history: same-time bars replace
+  // (forming bar), newer bars append, older duplicates are ignored.
+  function mergeLiveCandles(candles, incoming) {
+    if (!incoming || !incoming.length) {
+      return { candles:candles || [], changed:false, appended:false };
+    }
+    var out = (candles || []).slice(), changed = false, appended = false;
+    incoming.slice().sort(function (a, b) { return tsec(a) - tsec(b); })
+      .forEach(function (c) {
+        if (!c || num(c.close) == null) return;
+        var t = tsec(c);
+        if (!out.length || t > tsec(out[out.length - 1])) {
+          out.push(Object.assign({}, c)); changed = true; appended = true;
+        } else if (t === tsec(out[out.length - 1])) {
+          var prev = out[out.length - 1];
+          if (prev.close !== c.close || prev.high !== c.high ||
+              prev.low !== c.low || prev.volume !== c.volume) changed = true;
+          out[out.length - 1] = Object.assign({}, prev, c);
+        }
+      });
+    return { candles:out, changed:changed, appended:appended,
+      candle:out[out.length - 1] || null };
+  }
+
+
   return {
     // indicators
     sma: sma, ema: ema, rsi: rsi, macd: macd, atr: atr, vwap: vwap,
@@ -1735,6 +1945,8 @@
     backtest: backtest, statsFor: statsFor,
     // utils
     tsec: tsec, swings: swings, atrValue: atrValue, inferDuration: inferDuration,
-    staleInfo: staleInfo
+    staleInfo: staleInfo,
+    liveStreamSpec: liveStreamSpec, parseLiveMessage: parseLiveMessage,
+    applyLiveTick: applyLiveTick, mergeLiveCandles: mergeLiveCandles
   };
 });

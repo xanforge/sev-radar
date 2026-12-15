@@ -15,6 +15,10 @@
  * in this integration; delta is never fabricated for other providers.
  * time = epoch seconds (candle open time). The final candle may still be
  * forming; consumers that need closed candles only should drop it.
+ * Live layer: public feeds stream tick-by-tick in the browser over
+ * WebSocket; credential brokers are refreshed by the chart with
+ * &live=1 (cache-bypassing, serverTime + forming flag) every few
+ * seconds so account tokens never reach the browser.
  * Node stdlib + global fetch / WebSocket only.
  */
 'use strict';
@@ -908,6 +912,7 @@ async function handler(req, res, env = process.env) {
   const source = (params.get('source') || '').toLowerCase();
   const symbol = params.get('symbol') || '';
   const tf = (params.get('tf') || 'M15').toUpperCase();
+  const live = params.get('live') === '1';
   let limit = parseInt(params.get('limit') || '300', 10);
   if (!Number.isFinite(limit)) limit = 300;
   limit = Math.max(10, Math.min(1000, limit));
@@ -995,10 +1000,16 @@ async function handler(req, res, env = process.env) {
     else if (source === 'deriv') candles = await fetchDeriv(symbol, granularity, limit);
     else candles = await FETCHERS[source](symbol, tf, limit, env);
     if (!candles.length) throw new Error(`${provider.label}: no candles for ${symbol}`);
+    const lastCandle = candles[candles.length - 1];
     return send(200, {
       candles, source, provider, symbol, tf,
       tier: premium && access ? access.tier : 'free',
-    }, premium ? 0 : cacheSeconds, premium);
+      // Live refresh metadata: server clock + whether the tail bar is
+      // still forming, so the chart can label LIVE vs delayed honestly.
+      live, serverTime: Math.floor(Date.now() / 1000),
+      forming: lastCandle.time + granularity > Date.now() / 1000,
+      lastPrice: lastCandle.close,
+    }, premium || live ? 0 : cacheSeconds, premium || live);
   } catch (err) {
     if (err && err.code === 'setup_required') {
       return send(503, { error: 'setup_required', missing: err.missing,

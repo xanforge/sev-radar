@@ -186,7 +186,7 @@
   }
   var els = {};
   ['symbolSelect', 'tfGroup', 'chainSelect', 'sevBtn', 'replayBtn', 'chart',
-   'ohlcReadout', 'statusLine', 'demoBadge', 'staleBadge', 'demoFoot', 'sevSummary',
+   'ohlcReadout', 'statusLine', 'demoBadge', 'staleBadge', 'liveBadge', 'demoFoot', 'sevSummary',
    'sevReasons', 'drawTools', 'clearDrawings', 'replayBar', 'rpBack', 'rpPlay',
    'rpFwd', 'rpSpeed', 'rpSlider', 'rpLabel', 'rpSev', 'rpExit', 'rpSelectStart', 'rpRestart', 'rpBack10', 'rpFwd10', 'rpLoop', 'rpStartDate', 'rpGoDate', 'indGrid',
    'btRun', 'btStatus', 'btResults', 'btTrades', 'equityCanvas', 'btExport',
@@ -225,6 +225,8 @@
     avwapAnchorTime: null, lastPrice: null, prevPrices: {},
     panes: [], crossTime: null, compare: null, priceScaleFactor: 1,
     access: { tier: 'free', loggedIn: false, features: {}, limits: {} },
+    live: { gen: 0, ws: null, timers: [], mode: 'off', wsOk: false,
+      lastMsgAt: 0, retries: 0, badgeAt: 0 },
   };
 
   // ------------------------------------------------- settings (per user)
@@ -482,6 +484,7 @@
       ' min ago (market closed/weekend or feed delayed) — levels may not reflect live price.';
   }
   function loadChart() {
+    stopLive();
     stopReplay();
     state.sev = null;
     state.chainsCache = {};
@@ -533,6 +536,7 @@
           persistSettings();
         }
         draw();
+        startLive();
       });
   }
 
@@ -569,6 +573,237 @@
     }
     return out;
   }
+
+
+  // ------------------------------------------------------- live streaming
+  // Historical candles load once; then the forming candle updates live:
+  // public feeds stream tick-by-tick over WebSocket, credential brokers
+  // (Saxo/OANDA/FOREX.com/Pepperstone) refresh through the authenticated
+  // /api/candles?live=1 poll so account tokens never reach the browser.
+  // Any WebSocket failure falls back to that same poll — never to fake
+  // ticks. Replay and DEMO pause the stream.
+  function setLiveBadge(text, cls, title) {
+    if (!els.liveBadge) return;
+    els.liveBadge.hidden = false;
+    els.liveBadge.textContent = text;
+    els.liveBadge.className = 'badge live ' + (cls || '');
+    els.liveBadge.title = title || text;
+  }
+  function liveTimer(fn, ms) {
+    var id = setTimeout(fn, ms);
+    state.live.timers.push(id);
+    return id;
+  }
+  function stopLive() {
+    var live = state.live;
+    live.gen++;
+    live.timers.forEach(function (id) { clearTimeout(id); clearInterval(id); });
+    live.timers = [];
+    if (live.ws) {
+      try { live.ws.onclose = null; live.ws.close(); } catch (_) {}
+      live.ws = null;
+    }
+    live.mode = 'off'; live.wsOk = false; live.retries = 0;
+    if (els.liveBadge) {
+      els.liveBadge.hidden = true;
+    }
+  }
+  function applyLiveResult(result, price) {
+    if (!result || !result.changed) return;
+    var oldLen = state.candles.length;
+    var following = state.view.end >= oldLen - 0.5;
+    state.candles = result.candles;
+    if (result.appended) {
+      state.chainsCache = {}; // next SEV scan re-reads closed bars
+      if (following) state.view.end = state.candles.length;
+      // Keep memory bounded on long sessions.
+      if (state.candles.length > 1200) {
+        var drop = state.candles.length - 1000;
+        state.candles = state.candles.slice(drop);
+        state.view.end = Math.max(state.view.bars, state.view.end - drop);
+      }
+    }
+    state.indCache = null;
+    state.lastPrice = price;
+    els.staleBadge.hidden = true;
+    checkAlerts(state.source, state.symbol, price);
+    if (!state.cross) updateReadout(state.candles.length - 1);
+    draw();
+  }
+  function liveBadgeTick(modeLabel) {
+    var now = Date.now();
+    if (now - state.live.badgeAt < 1000) return;
+    state.live.badgeAt = now;
+    var last = state.candles[state.candles.length - 1];
+    setLiveBadge('● LIVE · ' + modeLabel +
+      (last ? ' ' + fmtP(last.close) : ''), 'on',
+      'Live ' + state.symbol + ' via ' + state.source + ' (' + modeLabel +
+      '). Forming candle updates in real time; SEV scans use closed bars.');
+  }
+  function pollLive(gen, spec) {
+    if (gen !== state.live.gen || state.replay.active || state.demo) return;
+    var url = '/api/candles?source=' + encodeURIComponent(state.source) +
+      '&symbol=' + encodeURIComponent(state.symbol) + '&tf=' + state.tf +
+      '&limit=10&live=1';
+    fetch(url).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok || data.error) throw apiError(data, res.status);
+        return data;
+      });
+    }).then(function (data) {
+      if (gen !== state.live.gen) return;
+      state.live.retries = 0;
+      var result = E.mergeLiveCandles(state.candles, data.candles);
+      if (result.candle) applyLiveResult(result, result.candle.close);
+      if (!state.live.wsOk) {
+        if (spec.delayed) {
+          setLiveBadge('● DELAYED · ' + spec.pollSeconds + 's', 'delayed',
+            'Stooq is a delayed public feed — refreshed every ' +
+            spec.pollSeconds + 's, not tick-live.');
+        } else {
+          liveBadgeTick(spec.pollSeconds + 's poll');
+        }
+      }
+    }).catch(function (err) {
+      if (gen !== state.live.gen) return;
+      if (err.status === 403 || err.status === 503) {
+        setLiveBadge('● LIVE LOCKED', 'off',
+          'Live refresh unavailable: ' + err.message);
+        return; // tier/setup problem: do not hammer the API
+      }
+      if (!state.live.wsOk) {
+        setLiveBadge('● RECONNECTING…', 'delayed',
+          'Live feed hiccup (' + err.message + ') — retrying.');
+      }
+    }).then(function () {
+      if (gen !== state.live.gen) return;
+      // WebSocket healthy: poll rarely as reconciliation. Otherwise the
+      // poll IS the live feed, so keep it tight.
+      var secs = state.live.wsOk ? 30 : spec.pollSeconds;
+      liveTimer(function () { pollLive(gen, spec); }, secs * 1000);
+    });
+  }
+  function connectLiveWs(gen, spec) {
+    if (gen !== state.live.gen || !window.WebSocket) {
+      state.live.mode = 'poll';
+      return;
+    }
+    var ws;
+    try { ws = new WebSocket(spec.url); } catch (_) {
+      state.live.mode = 'poll';
+      return;
+    }
+    state.live.ws = ws;
+    var gotMessage = false;
+    var firstTimer = liveTimer(function () {
+      if (gen === state.live.gen && !gotMessage) {
+        // Feed unreachable from this network/region: poll is the live
+        // feed for this session. Honest label, no fake ticks.
+        state.live.mode = 'poll';
+        try { ws.onclose = null; ws.close(); } catch (_) {}
+        if (state.live.ws === ws) state.live.ws = null;
+        setLiveBadge('● LIVE · ' + spec.pollSeconds + 's poll', 'on',
+          'WebSocket unreachable here — live via authenticated ' +
+          spec.pollSeconds + 's refresh instead.');
+      }
+    }, 9000);
+    ws.onopen = function () {
+      if (gen !== state.live.gen) return;
+      if (spec.subscribe) {
+        var sub = JSON.parse(JSON.stringify(spec.subscribe));
+        if (sub.time === 0) sub.time = Math.floor(Date.now() / 1000);
+        try { ws.send(JSON.stringify(sub)); } catch (_) {}
+      }
+      if (spec.ping) {
+        var pingId = setInterval(function () {
+          if (gen !== state.live.gen || ws.readyState !== 1) return;
+          var ping = spec.ping;
+          if (typeof ping === 'object') {
+            ping = JSON.parse(JSON.stringify(ping));
+            if (ping.time === 0) ping.time = Math.floor(Date.now() / 1000);
+            ping = JSON.stringify(ping);
+          }
+          try { ws.send(ping); } catch (_) {}
+        }, (spec.pingSeconds || 25) * 1000);
+        state.live.timers.push(pingId);
+      }
+    };
+    ws.onmessage = function (event) {
+      if (gen !== state.live.gen || state.replay.active) return;
+      var ev = E.parseLiveMessage(state.source, event.data);
+      if (!ev) return;
+      if (ev.type === 'pong' || ev.type === 'subscribed') {
+        state.live.lastMsgAt = Date.now();
+        return;
+      }
+      gotMessage = true;
+      clearTimeout(firstTimer);
+      state.live.wsOk = true;
+      state.live.mode = 'websocket';
+      state.live.retries = 0;
+      state.live.lastMsgAt = Date.now();
+      if (ev.type === 'tick') {
+        applyLiveResult(
+          E.applyLiveTick(state.candles, ev, TF_SEC[state.tf]), ev.price);
+      } else if (ev.type === 'candle' && ev.candle) {
+        var result = E.mergeLiveCandles(state.candles, [ev.candle]);
+        if (result.candle) applyLiveResult(result, result.candle.close);
+      }
+      liveBadgeTick('WS');
+    };
+    ws.onerror = function () { /* onclose handles recovery */ };
+    ws.onclose = function () {
+      if (gen !== state.live.gen) return;
+      if (state.live.ws === ws) state.live.ws = null;
+      var wasOk = state.live.wsOk;
+      state.live.wsOk = false;
+      if (!gotMessage && !wasOk) {
+        state.live.mode = 'poll'; // poll loop already running
+        return;
+      }
+      state.live.retries++;
+      setLiveBadge('● RECONNECTING…', 'delayed',
+        'Live stream dropped — reconnecting, poll covering meanwhile.');
+      var wait = Math.min(30000, 2000 * Math.pow(2, state.live.retries - 1));
+      liveTimer(function () { connectLiveWs(gen, spec); }, wait);
+    };
+  }
+  function startLive() {
+    stopLive();
+    if (state.demo || state.replay.active || !state.candles.length) {
+      setLiveBadge(state.demo ? '● DEMO — NOT LIVE' : '● LIVE PAUSED',
+        'off', state.demo
+          ? 'Demo candles are generated locally and never streamed.'
+          : 'Live stream paused during replay.');
+      return;
+    }
+    var gen = state.live.gen;
+    var spec = E.liveStreamSpec(state.source, state.symbol, state.tf);
+    state.live.mode = spec.mode;
+    state.live.lastMsgAt = Date.now();
+    setLiveBadge('● CONNECTING…', 'delayed',
+      'Connecting live ' + state.symbol + ' feed via ' + state.source + '…');
+    if (spec.mode === 'websocket') connectLiveWs(gen, spec);
+    // Poll always runs: it is the feed for credential brokers and the
+    // reconciliation/fallback layer under every WebSocket.
+    liveTimer(function () { pollLive(gen, spec); },
+      spec.mode === 'websocket' ? 4000 : 1500);
+    // Watchdog: a silent socket (half-open mobile connection) gets
+    // recycled instead of freezing the forming candle.
+    var watchdog = setInterval(function () {
+      if (gen !== state.live.gen) return;
+      if (state.live.wsOk && Date.now() - state.live.lastMsgAt > 60000 &&
+          state.live.ws) {
+        try { state.live.ws.close(); } catch (_) {}
+      }
+    }, 10000);
+    state.live.timers.push(watchdog);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || state.demo || state.replay.active) return;
+    if (Date.now() - state.live.lastMsgAt > 30000) startLive();
+  });
+  window.addEventListener('beforeunload', stopLive);
 
   // ------------------------------------------------------------- drawings
   function drawingsKey() { return 'sev-drawings:' + state.source + ':' + state.symbol; }
@@ -2640,6 +2875,7 @@
   function enterReplay(selectStart) {
     if (!requireFeature('replay', 'Replay')) return false;
     if (state.candles.length < 40) { toast('Not enough bars loaded for replay.'); return false; }
+    stopLive();
     state.replay.active = true;
     els.replayBar.hidden = false;
     els.rpSlider.min = '30';
@@ -2658,7 +2894,7 @@
     toast('Click / tap the bar where replay should start. Esc cancels.');
   }
   els.replayBtn.addEventListener('click', function () {
-    if (state.replay.active) { stopReplay(); state.view.end = state.candles.length; draw(); return; }
+    if (state.replay.active) { stopReplay(); state.view.end = state.candles.length; draw(); startLive(); return; }
     enterReplay(true); // TradingView flow: pick the start bar first
   });
   els.rpSelectStart.addEventListener('click', armReplaySelect);
