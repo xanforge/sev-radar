@@ -3252,6 +3252,18 @@
       catch (_) { /* blocked */ }
     }
     if (!settings.alertSettings.repeat) a.triggered = true;
+    try {
+      var hist = JSON.parse(localStorage.getItem('sev-alert-history') || '[]');
+      hist.push({ symbol: a.symbol, source: a.source, alertPrice: a.price,
+        price: price, firedAt: new Date().toISOString() });
+      localStorage.setItem('sev-alert-history',
+        JSON.stringify(hist.slice(-100)));
+    } catch (_) {}
+    if (window.SevRadarNative && SevRadarNative.notify) {
+      try { SevRadarNative.notify('SEV Radar price alert', msg); } catch (_) {}
+    }
+    document.dispatchEvent(new CustomEvent('sev-alert-fired',
+      { detail: { symbol: a.symbol, price: price } }));
   }
   function checkAlerts(source, symbol, price) {
     var key = source + ':' + symbol;
@@ -3808,18 +3820,11 @@
   });
   els.optionsRun.addEventListener('click', function () {
     if (!requireFeature('options', 'Options')) return;
-    var currency = /ETH/.test(state.symbol.toUpperCase()) ? 'ETH' : 'BTC';
-    fetchMarket('options', 'deribit', currency).then(function (data) {
-      els.depthResults.innerHTML = '<p class="small">' + esc(data.note) + '</p>' +
-        '<div class="table-wrap"><table><thead><tr><th>Instrument</th><th>Mark</th>' +
-        '<th>IV</th><th>OI</th><th>Volume</th></tr></thead><tbody>' +
-        data.options.slice(0, 20).map(function (o) {
-          return '<tr><td>' + esc(o.instrument) + '</td><td>' + fmtP(o.mark) +
-            '</td><td>' + fmtP(o.markIv) + '</td><td>' +
-            Number(o.openInterest || 0).toLocaleString() + '</td><td>' +
-            Number(o.volume || 0).toLocaleString() + '</td></tr>';
-        }).join('') + '</tbody></table></div>';
-    }).catch(function (err) { marketError(els.depthResults, err); });
+    if (window.SEVFeaturesApp && SEVFeaturesApp.loadOptions) {
+      SEVFeaturesApp.loadOptions();
+      return;
+    }
+    toast('Options panel loading…');
   });
   els.globalRun.addEventListener('click', function () {
     if (!requireFeature('globalMarket', 'Global market')) return;
@@ -3919,31 +3924,59 @@
     var entries = journalEntries();
     els.journalList.innerHTML = entries.length ? entries.slice().reverse()
       .map(function (entry) {
+        var r = entry.rMultiple != null ? ' · <b>' + entry.rMultiple + 'R</b>' : '';
+        var plan = entry.plannedRR != null ? ' · planned 1:' + entry.plannedRR : '';
+        var dir = entry.direction && entry.direction !== 'note'
+          ? ' · ' + esc(entry.direction) + ' ' + esc(entry.status || '') : '';
         return '<div class="journal-row"><span class="small">' +
-          new Date(entry.at).toLocaleString() + ' · ' + esc(entry.market) +
-          '</span><p>' + esc(entry.note) + '</p></div>';
+          new Date(entry.at || entry.createdAt).toLocaleString() + ' · ' +
+          esc(entry.market) + dir + r + plan +
+          '</span><p>' + esc(entry.note || '') + '</p></div>';
       }).join('') : '<p class="small">No journal entries yet.</p>';
+    document.dispatchEvent(new CustomEvent('sev-journal-rendered'));
   }
-  function addJournal(note) {
+  function addJournal(note, extra) {
     var entries = journalEntries();
-    entries.push({ at: Date.now(), market: state.source + ':' + state.symbol +
-      ' ' + state.tf, note: String(note).slice(0, 500) });
+    var entry = Object.assign({
+      at: Date.now(), market: state.source + ':' + state.symbol + ' ' + state.tf,
+      source: state.source, symbol: state.symbol, tf: state.tf,
+      direction: 'note', status: 'closed', note: String(note || '').slice(0, 1000),
+    }, extra || {});
+    if (window.SEVFeatures) {
+      var v = SEVFeatures.validateJournalEntry(entry);
+      if (!v.error) Object.assign(entry, v.value);
+    }
+    entries.push(entry);
     try { localStorage.setItem('sev-journal', JSON.stringify(entries.slice(-500))); }
     catch (_) {}
     renderJournal();
+    document.dispatchEvent(new CustomEvent('sev-journal-added',
+      { detail: entry }));
+    return entry;
   }
   els.journalAdd.addEventListener('click', function () {
-    if (!requireFeature('tradeJournal', 'Trade journal')) return;
-    if (!els.journalNote.value.trim()) { toast('Write a note first.'); return; }
-    addJournal(els.journalNote.value.trim());
+    var val = function (id) {
+      var el = document.getElementById(id);
+      return el && el.value !== '' ? el.value : null;
+    };
+    var direction = val('journalDirection') || 'note';
+    var note = els.journalNote.value.trim();
+    if (direction === 'note' && !note) { toast('Write a note first.'); return; }
+    addJournal(note, {
+      direction: direction, status: val('journalStatus') || 'planned',
+      entry: val('journalEntry'), stop: val('journalStop'),
+      target: val('journalTarget'), exit: val('journalExit'),
+      model: val('journalModel'), grade: val('journalGrade'),
+    });
     els.journalNote.value = '';
+    toast('Journal entry saved' +
+      (state.access && state.access.loggedIn ? ' — syncing…' : ' locally. Log in to sync.'));
   });
   els.journalExport.addEventListener('click', function () {
-    if (!requireFeature('exportShare', 'Journal export')) return;
-    var csv = 'time,market,note\n' + journalEntries().map(function (e) {
-      return [new Date(e.at).toISOString(), e.market,
-        '"' + String(e.note).replace(/"/g, '""') + '"'].join(',');
-    }).join('\n');
+    if (!requireFeature('journalStats', 'Journal CSV export')) return;
+    var csv = window.SEVFeatures
+      ? SEVFeatures.journalCsv(journalEntries())
+      : 'time,market,note\n';
     download('sev-journal.csv', csv, 'text/csv');
   });
 
@@ -4119,6 +4152,16 @@
   });
   els.chainSelect.addEventListener('change', function () { state.chainsCache = {}; });
   setInterval(function () { if (chartSet().countdown) draw(); }, 1000);
+  // Minimal read-only hook for features-app.js (coach/script/copy/journal).
+  window.SEVChart = {
+    getState: function () {
+      return { source: state.source, symbol: state.symbol, tf: state.tf,
+        candles: state.candles, sev: state.sev, access: state.access,
+        demo: state.demo };
+    },
+    toast: toast, requireFeature: requireFeature, hasFeature: hasFeature,
+    fmtP: fmtP,
+  };
   window.addEventListener('resize', function () { draw(); drawMiniPanes(); });
   if (window.ResizeObserver && canvas.parentElement) {
     new ResizeObserver(function () { draw(); }).observe(canvas.parentElement);

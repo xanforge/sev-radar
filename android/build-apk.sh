@@ -25,6 +25,6 @@ if [ ! -f debug.keystore ]; then
     -dname "CN=SEV Radar Debug,O=XanForge,C=NG" >/dev/null 2>&1
 fi
 "$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android \
-  --out build-manual/sev-radar-1.0.0.apk build-manual/aligned.apk
-"$BT/apksigner" verify build-manual/sev-radar-1.0.0.apk
-echo "APK: android/build-manual/sev-radar-1.0.0.apk"
+  --out build-manual/sev-radar-1.1.0.apk build-manual/aligned.apk
+"$BT/apksigner" verify build-manual/sev-radar-1.1.0.apk
+echo "APK: android/build-manual/sev-radar-1.1.0.apk"

@@ -11,6 +11,8 @@ public proof log.
 
 **No storyline = no trade. Analysis projects what has not happened yet.**
 
+**v1.1 features:** server alerts + history + Telegram/webhook delivery, trade journal with R-tracking/stats/CSV, sandboxed SEV Script, Deribit options chain + greeks, economic calendar, rule-based SEV coach, copy alerts with public proof links — see `docs/FEATURES.md`.
+
 ## What's built (premium chart, multi-provider feeds, server-side tiers)
 
 - `scanner/sev_radar.py` — pure-Python (stdlib) rules engine:

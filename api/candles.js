@@ -858,17 +858,47 @@ async function fetchFunding(source, symbol) {
   throw new Error(`funding not available on ${source} in this integration`);
 }
 
-async function fetchOptions(currency) {
+async function fetchOptions(currency, instrument) {
   if (!/^(BTC|ETH)$/.test(currency)) throw new Error('options currency must be BTC or ETH');
+  const Features = require('../lib/features');
+  // Single-instrument ticker: the only public Deribit endpoint carrying
+  // greeks. Instrument name is strictly validated before it reaches the URL.
+  if (instrument) {
+    if (!Features.parseDeribitInstrument(instrument) ||
+        !instrument.startsWith(currency + '-')) {
+      throw new Error('options instrument invalid for currency');
+    }
+    const raw = await fetchJson(
+      'https://www.deribit.com/api/v2/public/ticker?instrument_name=' +
+        encodeURIComponent(instrument), 'Deribit');
+    const r = raw.result || {};
+    const g = r.greeks || {};
+    return { currency, ticker: {
+      instrument, bid: r.best_bid_price, ask: r.best_ask_price,
+      mark: r.mark_price, markIv: r.mark_iv, bidIv: r.bid_iv, askIv: r.ask_iv,
+      openInterest: r.open_interest, underlying: r.underlying_price,
+      indexPrice: r.index_price, interestRate: r.interest_rate,
+      greeks: { delta: g.delta, gamma: g.gamma, vega: g.vega,
+        theta: g.theta, rho: g.rho },
+    }, note: 'Deribit public ticker; greeks/IV as reported by Deribit, prices in coin terms.' };
+  }
   const raw = await fetchJson(
     `https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=${currency}&kind=option`,
     'Deribit');
-  const rows = (raw.result || []).slice()
+  const all = raw.result || [];
+  const rows = all.slice()
     .sort((a, b) => (b.open_interest || 0) - (a.open_interest || 0)).slice(0, 30)
     .map((r) => ({ instrument: r.instrument_name, bid: r.bid_price, ask: r.ask_price,
       mark: r.mark_price, markIv: r.mark_iv, openInterest: r.open_interest,
       volume: r.volume, underlying: r.underlying_price }));
-  return { currency, options: rows, note: 'Deribit public option summaries; prices in coin terms as reported.' };
+  // Full chain grouped expiry -> strike, with put/call OI ratio, average
+  // IV and approximate max pain. Greeks need the per-instrument ticker
+  // above (book summaries do not carry them) — labelled, not invented.
+  const chain = Features.shapeOptionsChain(all);
+  return { currency, options: rows, chain,
+    expiries: chain.map((c) => c.expiry),
+    note: 'Deribit public option chain; prices in coin terms as reported. ' +
+      'Select an instrument for greeks (per-instrument ticker).' };
 }
 
 async function fetchGlobal() {
@@ -986,7 +1016,7 @@ async function handler(req, res, env = process.env) {
       return send(200, { funding, source, provider, symbol, mode }, 0, true);
     }
     if (mode === 'options') {
-      const options = await fetchOptions(symbol);
+      const options = await fetchOptions(symbol, params.get('instrument') || null);
       return send(200, { ...options, source, provider, symbol, mode }, 0, true);
     }
     if (mode === 'global') {
@@ -1043,6 +1073,7 @@ module.exports.parseBybitCandles = parseBybitCandles;
 module.exports.fetchDepth = fetchDepth;
 module.exports.fetchTrades = fetchTrades;
 module.exports.fetchFunding = fetchFunding;
+module.exports.fetchOptions = fetchOptions;
 module.exports.parseStooqCsv = parseStooqCsv;
 module.exports.saxoAccessToken = saxoAccessToken;
 module.exports.parseOandaCandles = parseOandaCandles;

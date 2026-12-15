@@ -17,5 +17,5 @@ cd android
 gradle assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
 gradle assembleRelease    # unsigned release APK; sign before Play Store
 ```
-Package `com.xanforge.sevradar`, minSdk 26, targetSdk 34, v1.0.0.
+Package `com.xanforge.sevradar`, minSdk 26, targetSdk 34, v1.1.0.
 Education only — not financial advice.

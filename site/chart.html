@@ -189,6 +189,10 @@
       <button type="button" data-panel-tab="screen">Screen</button>
       <button type="button" data-panel-tab="depth">Depth</button>
       <button type="button" data-panel-tab="trade">Trade</button>
+      <button type="button" data-panel-tab="coach">Coach</button>
+      <button type="button" data-panel-tab="script">Script</button>
+      <button type="button" data-panel-tab="calendar">Calendar</button>
+      <button type="button" data-panel-tab="copy">Copy</button>
       <button type="button" data-panel-tab="tools">Tools</button>
     </nav>
     <section class="panel" id="sevPanel" data-panel="sev">
@@ -238,7 +242,27 @@
         <label>Poll s <input type="number" id="alertPoll" value="30" min="10" max="600"></label>
         <button id="notifyPerm" type="button" class="btn ghost small">Enable notifications</button>
       </div>
-      <p class="small">Alerts check on refresh and by polling <b>while this page is open</b> — there is no server push, so a closed tab cannot alert you.</p>
+      <p class="small">Local alerts check on refresh and by polling <b>while this page is open</b>. Radar/Pro server alerts persist on your account, keep history, and can deliver to your linked Telegram or a webhook.</p>
+      <div class="row">
+        <select id="alertCondition" aria-label="Alert condition">
+          <option value="cross">Crosses price</option>
+          <option value="above">At / above</option>
+          <option value="below">At / below</option>
+        </select>
+        <button id="serverAlertAdd" type="button" class="btn ghost small">Add server alert · Radar</button>
+        <button id="serverAlertCheck" type="button" class="btn ghost small">Check now</button>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="alertTelegram"> Telegram (linked account)</label>
+        <label><input type="checkbox" id="alertWebhook"> Webhook</label>
+      </div>
+      <div class="row">
+        <input id="webhookUrl" type="url" placeholder="https://your-server.example/hook" aria-label="Webhook URL">
+        <button id="webhookSave" type="button" class="btn ghost small">Save webhook</button>
+      </div>
+      <div id="serverAlertList" class="alert-list"></div>
+      <h3>Alert history</h3>
+      <div id="alertHistory" class="alert-list"><p class="small">No fired alerts recorded yet.</p></div>
     </section>
 
     <section class="panel" data-panel="tools">
@@ -416,7 +440,15 @@
         <button id="optionsRun" type="button" class="btn ghost small">Options · Pro</button>
         <button id="globalRun" type="button" class="btn ghost small">Global · Pro</button>
       </div>
-      <div id="depthResults"><p class="small">Nothing loaded. Deriv public feed has no order book/tape in this integration.</p></div>
+      <div class="row">
+        <label>Options currency
+          <select id="optionsCurrency" aria-label="Options currency">
+            <option value="BTC">BTC</option><option value="ETH">ETH</option>
+          </select>
+        </label>
+        <label>Expiry <select id="optionsExpiry" aria-label="Options expiry"></select></label>
+      </div>
+      <div id="depthResults"><p class="small">Nothing loaded. Deriv public feed has no order book/tape in this integration. Options loads the full Deribit chain (expiry/strike, IV, OI, put/call ratio, max pain); tap an instrument for greeks.</p></div>
     </section>
 
     <section class="panel" data-panel="trade" id="paperPanel">
@@ -439,12 +471,41 @@
     </section>
 
     <section class="panel" data-panel="trade" id="journalPanel">
-      <h2>Trade journal <span class="lock">Pro</span></h2>
+      <h2>Trade journal</h2>
+      <p class="small">Basics free (20 entries, synced when logged in). R-tracking stats + CSV export are Pro. Plan before entry — the coach grades the journal, not your memory.</p>
+      <div class="bt-grid">
+        <label>Direction
+          <select id="journalDirection">
+            <option value="note">Note only</option>
+            <option value="long">Long</option>
+            <option value="short">Short</option>
+          </select>
+        </label>
+        <label>Status
+          <select id="journalStatus">
+            <option value="planned">Planned</option>
+            <option value="open">Open</option>
+            <option value="closed">Closed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </label>
+        <label>Entry <input id="journalEntry" type="number" step="any"></label>
+        <label>Stop <input id="journalStop" type="number" step="any"></label>
+        <label>Target/DOL <input id="journalTarget" type="number" step="any"></label>
+        <label>Exit <input id="journalExit" type="number" step="any"></label>
+        <label>Model <input id="journalModel" type="text" placeholder="QM / SNRC1 / GAP…"></label>
+        <label>Grade <input id="journalGrade" type="text" placeholder="A / B"></label>
+      </div>
+      <div class="row">
+        <button id="journalFromSev" type="button" class="btn ghost small">Fill from SEV setup</button>
+        <button id="journalSync" type="button" class="btn ghost small">Sync journal</button>
+      </div>
       <div class="row">
         <input id="journalNote" type="text" placeholder="Note for current market/setup" aria-label="Journal note">
         <button id="journalAdd" type="button" class="btn ghost small">Add entry</button>
-        <button id="journalExport" type="button" class="btn ghost small">Export CSV</button>
+        <button id="journalExport" type="button" class="btn ghost small">Export CSV · Pro</button>
       </div>
+      <div id="journalStats" class="journal-stats"></div>
       <div id="journalList" class="journal-list"><p class="small">No journal entries yet.</p></div>
     </section>
 
@@ -462,7 +523,60 @@
         <button id="csvExport" type="button" class="btn ghost small">Export candles CSV · Pro</button>
       </div>
       <p class="small">Shortcuts: double-click chart settings · right-click menu · Alt+S settings · F fullscreen · R refresh · 1–9 timeframe · Ctrl/Cmd+Z undo · Ctrl/Cmd+Y redo · Del delete selected · Esc cancel tool.</p>
-      <p class="small">Unavailable honestly: server push alerts while tab closed, footprint/order-book history, economic calendar/news, and broker execution are not integrated. Deriv volume/delta is unavailable on the public feed.</p>
+      <p class="small">Unavailable honestly: minute-level server push while every tab is closed (needs an external scheduler — see docs), footprint/order-book history, and broker execution are not integrated. Deriv volume/delta is unavailable on the public feed.</p>
+    </section>
+
+
+    <section class="panel" data-panel="coach" id="coachPanel">
+      <h2>SEV coach</h2>
+      <p class="small">Deterministic rule-based coach — <b>not an AI model</b>. It checks the current SEV setup against your storyline gate, RR floor, event risk and (Pro) your journal expectancy. No storyline = no trade.</p>
+      <div class="row">
+        <label>Risk % <input id="coachRisk" type="number" value="1" min="0.01" max="100" step="0.25"></label>
+        <label>Min RR <input id="coachMinRR" type="number" value="3" min="0.5" max="100" step="0.5"></label>
+        <button id="coachRun" type="button" class="btn primary small">Coach this setup</button>
+      </div>
+      <div id="coachResults"><p class="small">Run the SEV overlay, then coach it. Without a setup the coach will tell you to wait — that is the point.</p></div>
+    </section>
+
+    <section class="panel" data-panel="script" id="scriptPanel">
+      <h2>SEV Script</h2>
+      <p class="small">Pine-style mini-language, sandboxed: no eval, no network, no property access. Series <code>open high low close volume</code>; functions <code>sma ema rsi atr highest lowest crossover crossunder abs plot alertcondition</code>. Runs locally on loaded candles; account sync is Radar.</p>
+      <textarea id="scriptSource" rows="9" spellcheck="false" aria-label="SEV Script source"></textarea>
+      <div class="row">
+        <button id="scriptRun" type="button" class="btn primary small">Run script</button>
+        <button id="scriptExample" type="button" class="btn ghost small">Example</button>
+        <input id="scriptName" type="text" placeholder="Script name" aria-label="Script name">
+        <button id="scriptSave" type="button" class="btn ghost small">Save · Radar</button>
+        <select id="scriptSelect" aria-label="Saved scripts"></select>
+        <button id="scriptLoad" type="button" class="btn ghost small">Load</button>
+      </div>
+      <canvas id="scriptCanvas" width="520" height="160" hidden></canvas>
+      <div id="scriptResults"><p class="small">Plots draw here (clean chart stays clean — script lines never touch the main chart unless you enable indicators).</p></div>
+    </section>
+
+    <section class="panel" data-panel="calendar" id="calendarPanel">
+      <h2>Economic calendar</h2>
+      <p class="small" id="calendarNote">Public feed when reachable, curated recurring schedule otherwise — source is labelled, times UTC.</p>
+      <div class="row">
+        <select id="calendarImpact" aria-label="Impact filter">
+          <option value="">All impacts</option>
+          <option value="high">High only</option>
+          <option value="medium">Medium+</option>
+        </select>
+        <button id="calendarRun" type="button" class="btn primary small">Load calendar</button>
+      </div>
+      <div id="calendarResults"><p class="small">Not loaded yet.</p></div>
+    </section>
+
+    <section class="panel" data-panel="copy" id="copyPanel">
+      <h2>Copy alerts</h2>
+      <p class="small">Publish the current SEV setup as a copy alert with a public proof link (Radar), copy the alert text anywhere, or follow public alerts. This is alert sharing — <b>not</b> copy-trading execution; nobody trades your account.</p>
+      <div class="row">
+        <button id="copyPublish" type="button" class="btn primary small">Publish SEV setup · Radar</button>
+        <button id="copyText" type="button" class="btn ghost small">Copy alert text</button>
+        <button id="copyFeedRun" type="button" class="btn ghost small">Load public feed</button>
+      </div>
+      <div id="copyResults"><p class="small">No feed loaded yet.</p></div>
     </section>
 
 <section class="panel" id="btPanel" data-panel="trade">
@@ -507,6 +621,10 @@
   <button type="button" data-mobile-panel="sev">SEV</button>
   <button type="button" data-mobile-panel="compare">Compare</button>
   <button type="button" data-mobile-panel="trade">Trade</button>
+  <button type="button" data-mobile-panel="coach">Coach</button>
+  <button type="button" data-mobile-panel="script">Script</button>
+  <button type="button" data-mobile-panel="calendar">Calendar</button>
+  <button type="button" data-mobile-panel="copy">Copy</button>
   <button type="button" data-mobile-panel="tools">Tools</button>
 </nav>
 
@@ -617,6 +735,8 @@
 </footer>
 
 <script src="js/sev-engine.js"></script>
+<script src="js/sev-features.js"></script>
 <script src="/common.js"></script><script src="js/chart-app.js"></script>
+<script src="js/features-app.js"></script>
 </body>
 </html>

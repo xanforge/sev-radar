@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/expire",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/alerts",
+      "schedule": "15 3 * * *"
     }
   ],
   "functions": {
@@ -43,6 +47,10 @@
     {
       "source": "/chart",
       "destination": "/chart.html"
+    },
+    {
+      "source": "/proof",
+      "destination": "/proof.html"
     }
   ]
 }

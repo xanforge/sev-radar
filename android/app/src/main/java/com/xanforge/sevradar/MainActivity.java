@@ -241,7 +241,7 @@ public class MainActivity extends Activity {
     /** JS bridge: window.SevRadarNative.* from the web app. */
     public class NativeBridge {
         @JavascriptInterface public boolean isNativeApp() { return true; }
-        @JavascriptInterface public String version() { return "1.0.0"; }
+        @JavascriptInterface public String version() { return "1.1.0"; }
 
         @JavascriptInterface public void share(String title, String text, String url) {
             runOnUiThread(() -> {

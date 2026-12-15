@@ -178,7 +178,20 @@ and premium indicator bundles for free accounts with `403 upgrade_required`.
 - Full-file deployments only: `create_deployment` with `deploymentId` +
   a partial `files` list REPLACES the site with just those files (prod 404).
   Redeploy-without-files restores the previous deployment.
-- `site/js/chart-app.js` source exceeds the connector argv limit; deploy a
-  terser-minified copy under the same path (source stays readable in repo):
-  `terser site/js/chart-app.js -c -m -o /tmp/chart-app.min.js`, upload that
-  SHA/size as `site/js/chart-app.js`, reference every other file by SHA.
+- `site/js/chart-app.js` source (and even the terser-minified bundle)
+  exceeds the connector argv limit for `upload_file`. Deploy pattern:
+  terser-minify, split into `site/js/chart-app-{1,2,3}.txt`, and deploy
+  a small loader as `site/js/chart-app.js` that fetches + evals the
+  parts in order (source stays readable in repo). Upload changed files
+  by SHA1/size, reference every file in one full-file
+  `create_deployment` (35 files at v1.1) — never partial.
+
+## Feature routes (v1.1)
+`lib/feature-routes.js` + shared pure logic in `site/js/sev-features.js`
+(re-exported by `lib/features.js`): server alerts/history/delivery,
+journal, coach, calendar, copy alerts/proof, script sync. Full detail
+and honest gaps in `docs/FEATURES.md`. New store collections
+(`alerts`, `alertHistory`, `journal`, `scripts`, `copyAlerts`,
+`copyFollows`) live in the same single-document DB; old documents gain
+them lazily. Cron: `/api/cron/alerts` daily 03:15 UTC backstop
+(Hobby daily limit) — external scheduler for minute-level checks.

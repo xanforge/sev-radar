@@ -434,3 +434,10 @@ the real transport: `● LIVE · WS <price>`, `● LIVE · 5s poll <price>`,
   readout and price alerts; the view follows appended bars only when
   already at the live edge. SEV scans/backtests still use closed
   candles only — the forming bar never leaks into a signal.
+
+## Feature panels (v1.1)
+Coach / Script / Calendar / Copy panels join Watch/SEV/Compare/Screen/
+Depth/Trade/Tools in the rail and mobile nav. SEV Script plots render
+in their own panel canvas — the main chart stays clean by default.
+Options (Depth panel) renders the full Deribit chain; tapping a mark
+loads per-instrument greeks. See `docs/FEATURES.md`.
