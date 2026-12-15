@@ -484,3 +484,74 @@ test('chart TradingView-clean UX: search, shortcuts, rAF draw, last-price tag', 
   assert.ok(!/id="sevOverlayToggle" checked/.test(html));
   assert.ok(!/id="msnrToggle" checked/.test(html));
 });
+
+test('chart floating drawing toolbar: customize clone lock hide delete', () => {
+  const fs = require('fs'); const path = require('path');
+  const root = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'site/chart.html'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'site/js/chart-app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'site/css/chart.css'), 'utf8');
+  for (const id of ['drawingToolbar','dtColor','dtWidth','dtStyle','dtClone','dtLock','dtHide','dtSettings','dtDelete','dtClose']) {
+    assert.ok(html.includes('id="' + id + '"'), 'chart.html missing ' + id);
+  }
+  assert.ok(js.includes('function updateDrawingToolbar()'));
+  assert.ok(js.includes('cloneSelectedDrawing'));
+  assert.ok(css.includes('.drawing-toolbar'));
+});
+
+test('wide colour picker everywhere: palette gradients opacity recent hex', () => {
+  const fs = require('fs'); const path = require('path');
+  const root = path.join(__dirname, '..');
+  const common = fs.readFileSync(path.join(root, 'site/common.js'), 'utf8');
+  const chart = fs.readFileSync(path.join(root, 'site/js/chart-app.js'), 'utf8');
+  for (const needle of ['sev-color-picker','sev-cp-grads','sev-cp-opacity','sev-recent-colors','sev-cp-hex','enhanceColors']) {
+    assert.ok(common.includes(needle), 'common.js missing ' + needle);
+  }
+  assert.ok(chart.includes('function paint('), 'gradient paint helper');
+  assert.ok(chart.includes('dataset.sevColor'), 'full colour value read');
+});
+
+test('double-click/tap chart settings modal + context menu + axis scale', () => {
+  const fs = require('fs'); const path = require('path');
+  const root = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'site/chart.html'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'site/js/chart-app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'site/css/chart.css'), 'utf8');
+  const engine = require(path.join(root, 'site/js/sev-engine.js'));
+  for (const id of ['chartSettingsBtn','chartSettingsModal','chartSettingsModalBody','csSessionsToggle','chartContextMenu']) {
+    assert.ok(html.includes('id="' + id + '"'), 'missing ' + id);
+  }
+  for (const tab of ['symbol','canvas','scales','sessions']) {
+    assert.ok(html.includes('data-cs-tab="' + tab + '"'), 'missing tab ' + tab);
+  }
+  for (const needle of ["addEventListener('dblclick'", "addEventListener('contextmenu'",
+    'openChartSettings', 'lastTap', 'axisScale', 'resetPriceScale',
+    'data-cs-preset', 'syncSettingInputs']) {
+    assert.ok(js.includes(needle), 'chart-app missing ' + needle);
+  }
+  assert.ok(css.includes('.cs-sheet') && css.includes('.chart-context'));
+  const s = engine.sanitizeChartSettings({ hollowCandles: true, gridStyle: 'bogus',
+    axisFontSize: 99, invertScale: true, borderUpColor: '#123456' });
+  assert.equal(s.hollowCandles, true);
+  assert.equal(s.gridStyle, 'solid');
+  assert.equal(s.axisFontSize, 18);
+  assert.equal(s.invertScale, true);
+  assert.equal(s.borderUpColor, '#123456');
+  assert.equal(engine.DEFAULT_CHART_SETTINGS.gridVisible, true);
+  assert.equal(engine.DEFAULT_CHART_SETTINGS.sessions, false); // clean default kept
+});
+
+test('bar replay controls: select start, play, speed, step, scrub, loop', () => {
+  const fs = require('fs'); const path = require('path');
+  const root = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'site/chart.html'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'site/js/chart-app.js'), 'utf8');
+  for (const id of ['rpSelectStart','rpRestart','rpBack10','rpBack','rpPlay','rpFwd','rpFwd10','rpSpeed','rpLoop','rpSlider','rpStartDate','rpGoDate','rpExit']) {
+    assert.ok(html.includes('id="' + id + '"'), 'missing ' + id);
+  }
+  for (const needle of ['armReplaySelect','playReplay','enterReplay(true)',
+    'state.replay.selecting','rpLoop.checked','ArrowRight','bars ahead hidden']) {
+    assert.ok(js.includes(needle), 'chart-app missing ' + needle);
+  }
+  assert.ok(html.includes('0.25×') && html.includes('20×'), 'speed range');
+});

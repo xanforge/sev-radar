@@ -53,6 +53,7 @@
   </label>
   <button id="indicatorsBtn" class="btn ghost" type="button" title="Indicators">ƒx Indicators</button>
   <button id="alertBtn" class="btn ghost" type="button" title="Price alerts">⏰ Alert</button>
+  <button id="chartSettingsBtn" class="btn ghost" type="button" title="Chart settings (double-click chart)">⚙ Settings</button>
   <button id="sevBtn" class="btn primary" type="button">SEV scan</button>
   <details class="toolbar-menu">
     <summary class="btn ghost">⚙ Overlays</summary>
@@ -117,26 +118,55 @@
         <div class="chart-box" id="mainPane">
           <div id="ohlcReadout" class="ohlc">—</div>
           <canvas id="chart"></canvas>
+          <div id="drawingToolbar" class="drawing-toolbar" role="toolbar" aria-label="Selected drawing" hidden>
+            <span id="drawingToolbarName" class="drawing-toolbar-name">Drawing</span>
+            <label class="dt-color" title="Colour"><input id="dtColor" type="color" value="#e8b64c" aria-label="Drawing colour"></label>
+            <select id="dtWidth" aria-label="Line width" title="Line width">
+              <option value="1">1px</option><option value="1.6">2px</option>
+              <option value="2.5">3px</option><option value="4">4px</option>
+            </select>
+            <select id="dtStyle" aria-label="Line style" title="Line style">
+              <option value="solid">━ Solid</option><option value="dashed">┄ Dashed</option>
+              <option value="dotted">┈ Dotted</option>
+            </select>
+            <button type="button" id="dtClone" title="Clone" aria-label="Clone drawing">⧉</button>
+            <button type="button" id="dtLock" title="Lock" aria-label="Lock drawing">🔓</button>
+            <button type="button" id="dtHide" title="Hide" aria-label="Hide drawing">◉</button>
+            <button type="button" id="dtSettings" title="Settings" aria-label="Drawing settings">⚙</button>
+            <button type="button" id="dtDelete" class="danger" title="Delete" aria-label="Delete drawing">🗑</button>
+            <button type="button" id="dtClose" title="Deselect" aria-label="Deselect drawing">✕</button>
+          </div>
         </div>
       </div>
-    <div id="replayBar" class="replay-bar" hidden>
-      <button id="rpBack" type="button" title="Step back">⏮</button>
-      <button id="rpPlay" type="button" title="Play / pause">▶</button>
-      <button id="rpFwd" type="button" title="Step forward">⏭</button>
+    <div id="replayBar" class="replay-bar" hidden aria-label="Bar replay controls">
+      <span class="rp-title">▶ Replay</span>
+      <button id="rpSelectStart" type="button" title="Select start bar on chart">⌖ Start</button>
+      <button id="rpRestart" type="button" title="Restart from selected start">↺</button>
+      <button id="rpBack10" type="button" title="Back 10 bars (Shift+←)">⏪</button>
+      <button id="rpBack" type="button" title="Step back 1 bar (←)">⏮</button>
+      <button id="rpPlay" type="button" class="rp-play" title="Play / pause (Space)" aria-label="Play or pause replay">▶</button>
+      <button id="rpFwd" type="button" title="Step forward 1 bar (→)">⏭</button>
+      <button id="rpFwd10" type="button" title="Forward 10 bars (Shift+→)">⏩</button>
       <label>Speed
-        <select id="rpSpeed">
+        <select id="rpSpeed" aria-label="Replay speed">
+          <option value="4000">0.25×</option>
+          <option value="2000">0.5×</option>
           <option value="1000">1×</option>
           <option value="500" selected>2×</option>
           <option value="200">5×</option>
-          <option value="80">12×</option>
+          <option value="100">10×</option>
+          <option value="50">20×</option>
         </select>
       </label>
-      <input id="rpSlider" type="range" min="30" max="100" value="70" aria-label="Replay position">
+      <label class="rp-loop"><input type="checkbox" id="rpLoop"> Loop</label>
+      <input id="rpSlider" type="range" min="30" max="100" value="70" aria-label="Replay scrub position">
       <span id="rpLabel" class="status"></span>
+      <label class="rp-date">Start <input id="rpStartDate" type="datetime-local" aria-label="Replay start date and time"></label>
+      <button id="rpGoDate" type="button" class="btn ghost small">Go</button>
       <button id="rpSev" type="button" class="btn ghost small">SEV scan here</button>
       <button id="rpExit" type="button" class="btn ghost small">Exit replay</button>
     </div>
-      <p class="hint">Drag to pan · scroll / pinch to zoom · click a drawing to select + drag to move (drag its dots to reshape) · drawings persist per symbol. Chart starts clean — SEV/MSNR/session/indicator overlays are off until you enable them. Settings save in this browser and sync to your account when logged in.</p>
+      <p class="hint">Drag to pan · scroll / pinch to zoom · double-click / double-tap chart for settings · right-click for menu · drag price axis to scale, double-click axis to reset · click a drawing for its floating toolbar + drag to move (drag its dots to reshape) · drawings persist per symbol. Chart starts clean — SEV/MSNR/session/indicator overlays are off until you enable them. Settings save in this browser and sync to your account when logged in.</p>
     </div>
   </section>
 
@@ -420,7 +450,7 @@
       <div class="row">
         <button id="csvExport" type="button" class="btn ghost small">Export candles CSV · Pro</button>
       </div>
-      <p class="small">Shortcuts: F fullscreen · R refresh · 1–9 timeframe · Ctrl/Cmd+Z undo · Ctrl/Cmd+Y redo · Del delete selected · Esc cancel tool.</p>
+      <p class="small">Shortcuts: double-click chart settings · right-click menu · Alt+S settings · F fullscreen · R refresh · 1–9 timeframe · Ctrl/Cmd+Z undo · Ctrl/Cmd+Y redo · Del delete selected · Esc cancel tool.</p>
       <p class="small">Unavailable honestly: server push alerts while tab closed, footprint/order-book history, economic calendar/news, and broker execution are not integrated. Deriv volume/delta is unavailable on the public feed.</p>
     </section>
 
@@ -468,6 +498,104 @@
   <button type="button" data-mobile-panel="trade">Trade</button>
   <button type="button" data-mobile-panel="tools">Tools</button>
 </nav>
+
+
+<div id="chartSettingsModal" class="cs-modal" hidden role="dialog" aria-modal="true" aria-labelledby="csTitle">
+  <div class="cs-backdrop" data-cs-close></div>
+  <div class="cs-sheet">
+    <div class="cs-head"><h2 id="csTitle">Chart settings</h2><span class="cs-sub">Double-click chart anytime · saves automatically</span>
+      <button type="button" class="cs-x" data-cs-close aria-label="Close chart settings">✕</button></div>
+    <nav class="cs-tabs" aria-label="Settings sections">
+      <button type="button" data-cs-tab="symbol" class="active">Symbol</button>
+      <button type="button" data-cs-tab="canvas">Canvas</button>
+      <button type="button" data-cs-tab="scales">Scales</button>
+      <button type="button" data-cs-tab="sessions">Sessions</button>
+    </nav>
+    <div class="cs-body" id="chartSettingsModalBody">
+      <section data-cs-pane="symbol">
+        <h3>Candles</h3><div class="settings-grid">
+          <label>Up body <input type="color" data-set="upColor" value="#35d99a"></label>
+          <label>Down body <input type="color" data-set="downColor" value="#ff3b57"></label>
+          <label>Up wick <input type="color" data-set="wickUpColor" value="#35d99a"></label>
+          <label>Down wick <input type="color" data-set="wickDownColor" value="#ff3b57"></label>
+          <label>Up border <input type="color" data-set="borderUpColor" value="#35d99a"></label>
+          <label>Down border <input type="color" data-set="borderDownColor" value="#ff3b57"></label>
+          <label>Candle width <input type="range" data-set="candleWidth" min="0.2" max="1" step="0.05" value="0.65"></label>
+          <label>Line width <input type="range" data-set="lineWidth" min="0.5" max="5" step="0.2" value="1.4"></label>
+        </div>
+        <div class="cs-checks">
+          <label><input type="checkbox" data-set="showWicks"> Wicks</label>
+          <label><input type="checkbox" data-set="showBorders"> Borders</label>
+          <label><input type="checkbox" data-set="hollowCandles"> Hollow candles</label>
+          <label><input type="checkbox" data-set="showOhlc"> OHLC legend</label>
+          <label><input type="checkbox" data-set="lastPriceLine"> Last-price line</label>
+          <label><input type="checkbox" data-set="lastPriceLabel"> Last-price label</label>
+        </div>
+        <h3>Presets</h3><div class="row">
+          <button type="button" class="btn ghost small" data-cs-preset="classic">Classic green/red</button>
+          <button type="button" class="btn ghost small" data-cs-preset="mono">Mono</button>
+          <button type="button" class="btn ghost small" data-cs-preset="gold">BX gold/black</button>
+          <button type="button" class="btn ghost small" data-cs-preset="light">Light</button>
+        </div>
+      </section>
+      <section data-cs-pane="canvas" hidden>
+        <h3>Canvas</h3><div class="settings-grid">
+          <label>Background <input type="color" data-set="background" value="#101216"></label>
+          <label>Grid <input type="color" data-set="gridColor" value="#1c212b"></label>
+          <label>Axis text <input type="color" data-set="textColor" value="#9aa3b2"></label>
+          <label>Crosshair <input type="color" data-set="crosshairColor" value="#9598a1"></label>
+          <label>Grid style <select data-set="gridStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></label>
+          <label>Crosshair style <select data-set="crosshairStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></label>
+          <label>Axis font size <input type="range" data-set="axisFontSize" min="9" max="18" step="1" value="11"></label>
+        </div>
+        <div class="cs-checks">
+          <label><input type="checkbox" data-set="gridVisible"> Grid</label>
+          <label><input type="checkbox" data-set="horzGrid"> Horizontal grid</label>
+          <label><input type="checkbox" data-set="vertGrid"> Vertical grid</label>
+          <label><input type="checkbox" data-set="watermark"> Symbol watermark</label>
+        </div>
+      </section>
+      <section data-cs-pane="scales" hidden>
+        <h3>Scales &amp; time</h3><div class="settings-grid">
+          <label>Price scale <select data-set="scale"><option value="linear">Linear</option><option value="log">Logarithmic</option></select></label>
+          <label>Timezone <select data-set="timezone" data-timezone-select data-default="UTC" data-include-local="1" aria-label="Timezone"></select></label>
+        </div>
+        <div class="cs-checks">
+          <label><input type="checkbox" data-set="invertScale"> Invert price scale</label>
+          <label><input type="checkbox" data-set="percentScale"> Percent axis labels</label>
+          <label><input type="checkbox" data-set="countdown"> Bar-close countdown</label>
+        </div>
+        <p class="small">Drag the price axis vertically to stretch/compress price. Double-click the price axis to reset auto-scale. Scroll/pinch zooms time; drag chart to pan.</p>
+        <div class="row"><button type="button" class="btn ghost small" id="csResetScale">Reset price scale</button>
+        <button type="button" class="btn ghost small" id="csResetView">Reset view</button></div>
+      </section>
+      <section data-cs-pane="sessions" hidden>
+        <h3>Sessions</h3>
+        <div class="cs-checks"><label><input type="checkbox" id="csSessionsToggle"> Show session shading</label></div>
+        <div class="settings-grid">
+          <label>Asia <input type="color" data-session-color="asia" value="#5aa7ff"></label>
+          <label>London <input type="color" data-session-color="london" value="#e8b64c"></label>
+          <label>New York <input type="color" data-session-color="ny" value="#b78bff"></label>
+          <label>Opacity <input type="range" data-set="sessionOpacity" min="0" max="0.4" step="0.01" value="0.07"></label>
+        </div>
+        <p class="small">Asia 00–09 UTC · London 08–17 UTC · New York 13–22 UTC. Off by default; your choice persists.</p>
+      </section>
+    </div>
+    <div class="cs-foot">
+      <button type="button" class="btn ghost small" id="csDefaults">Defaults</button>
+      <span class="small" id="csSyncNote">Saved in this browser; syncs to your account when logged in.</span>
+      <button type="button" class="btn primary small" data-cs-close>Done</button>
+    </div>
+  </div>
+</div>
+<div id="chartContextMenu" class="chart-context" hidden role="menu" aria-label="Chart menu">
+  <button type="button" data-ctx="settings">⚙ Chart settings…</button>
+  <button type="button" data-ctx="alert">⏰ Add alert at price</button>
+  <button type="button" data-ctx="hline">─ Horizontal line here</button>
+  <button type="button" data-ctx="reset">⟲ Reset view</button>
+  <button type="button" data-ctx="snapshot">📷 Snapshot PNG</button>
+  <button type="button" data-ctx="fullscreen">⛶ Fullscreen</button>
+</div>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
 

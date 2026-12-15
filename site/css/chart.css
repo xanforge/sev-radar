@@ -138,3 +138,61 @@ footer{display:none}
 .rail-tabs{grid-template-columns:repeat(4,1fr)}
 .menu-card{left:10px;right:10px;width:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Floating selected-drawing toolbar (TradingView-style) */
+.drawing-toolbar{position:absolute;z-index:30;display:flex;align-items:center;gap:4px;max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none;padding:5px;background:rgba(30,34,45,.97);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);transform:translate(-50%,-100%);touch-action:manipulation}
+.drawing-toolbar::-webkit-scrollbar{display:none}
+.drawing-toolbar[hidden]{display:none}
+.drawing-toolbar-name{font-size:11px;font-weight:700;color:var(--muted);text-transform:capitalize;padding:0 4px;white-space:nowrap}
+.drawing-toolbar button{flex:0 0 38px;width:38px;height:38px;border:0;border-radius:6px;background:transparent;color:var(--text);font-size:16px;cursor:pointer}
+.drawing-toolbar button:hover,.drawing-toolbar button.active{background:var(--panel3);color:#5aa7ff}
+.drawing-toolbar button.danger:hover{background:rgba(242,54,69,.16);color:#ef5350}
+.drawing-toolbar button:disabled{opacity:.35;cursor:not-allowed}
+.drawing-toolbar select{flex:0 0 auto;min-height:38px;padding:4px 6px;font-size:12px}
+.dt-color{flex:0 0 auto}.dt-color input[type=color]{width:38px;height:38px;padding:3px}
+@media(max-width:980px){.drawing-toolbar{max-width:calc(100% - 12px)}.drawing-toolbar-name{display:none}}
+
+/* Chart settings modal + context menu (TradingView-style, original) */
+.cs-modal{position:fixed;inset:0;z-index:1100}
+.cs-modal[hidden]{display:none}
+.cs-backdrop{position:absolute;inset:0;background:rgba(4,6,10,.62)}
+.cs-sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,calc(100vw - 20px));max-height:min(760px,calc(100dvh - 20px));display:flex;flex-direction:column;background:#1e222d;border:1px solid #363a45;border-radius:10px;box-shadow:0 24px 64px rgba(0,0,0,.6);overflow:hidden}
+.cs-head{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
+.cs-head h2{margin:0;font-size:17px}.cs-sub{color:var(--muted);font-size:12px}
+.cs-x{margin-left:auto;width:40px;height:40px;border:0;border-radius:8px;background:transparent;color:var(--text);font-size:17px;cursor:pointer}
+.cs-x:hover{background:var(--panel3)}
+.cs-tabs{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--line-soft);overflow-x:auto;scrollbar-width:none}
+.cs-tabs button{border:0;background:transparent;color:var(--muted);padding:10px 14px;font-weight:700;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;min-height:44px}
+.cs-tabs button.active{color:#fff;border-bottom-color:var(--blue)}
+.cs-body{overflow-y:auto;padding:6px 16px 14px;-webkit-overflow-scrolling:touch}
+.cs-body h3{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:16px 0 8px}
+.cs-body .settings-grid label{min-height:44px;justify-content:center}
+.cs-body input[type=range]{width:100%;accent-color:var(--blue);min-height:32px}
+.cs-checks{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin:8px 0}
+.cs-checks label{min-height:44px;padding:6px 8px;border-radius:6px;cursor:pointer}
+.cs-checks label:hover{background:rgba(255,255,255,.04)}
+.cs-checks input[type=checkbox]{width:19px;height:19px;accent-color:var(--blue)}
+.cs-foot{display:flex;align-items:center;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line-soft)}
+.cs-foot .small{flex:1}
+.chart-context{position:fixed;z-index:1150;min-width:224px;padding:6px;background:#1e222d;border:1px solid #363a45;border-radius:8px;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.chart-context[hidden]{display:none}
+.chart-context button{border:0;background:transparent;color:var(--text);text-align:left;padding:11px 12px;border-radius:6px;cursor:pointer;font-size:14px;min-height:44px}
+.chart-context button:hover{background:var(--panel3)}
+@media(max-width:640px){
+ .cs-sheet{left:0;right:0;top:auto;bottom:0;transform:none;width:100%;max-height:92dvh;border-radius:14px 14px 0 0}
+ .cs-sub{display:none}.cs-checks{grid-template-columns:1fr 1fr}
+ .cs-body .settings-grid{grid-template-columns:1fr 1fr}
+}
+
+/* Bar replay bar */
+.replay-bar{align-items:center;gap:6px;padding:7px 10px calc(7px + env(safe-area-inset-bottom))}
+.replay-bar .rp-title{font-weight:800;color:var(--gold);font-size:13px;white-space:nowrap}
+.replay-bar button{min-width:42px;min-height:42px;font-size:15px}
+.replay-bar .rp-play{background:var(--blue);color:#fff;font-size:17px;min-width:50px}
+.replay-bar .rp-play.playing{background:var(--gold);color:#131722}
+.replay-bar select{min-height:42px}
+.replay-bar input[type=range]{min-height:42px;accent-color:var(--gold)}
+.replay-bar .rp-loop{min-height:42px;cursor:pointer}
+.replay-bar .rp-date input{background:var(--panel3);border:1px solid transparent;border-radius:6px;color:var(--text);min-height:42px;padding:4px 6px;color-scheme:dark}
+.replay-bar #rpSelectStart.armed{background:var(--gold);color:#131722;font-weight:800}
+@media(max-width:980px){.replay-bar{flex-wrap:wrap}.replay-bar input[type=range]{flex:1 1 100%;order:20}.replay-bar #rpLabel{order:21;max-width:none}}

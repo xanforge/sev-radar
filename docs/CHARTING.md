@@ -353,3 +353,39 @@ take the full screen. Last-price dashed line + coloured axis tag.
 Performance: redraws coalesced via requestAnimationFrame, DPR capped at
 2, ResizeObserver on the chart container, snapshot flushes synchronously.
 Clean-by-default preserved (SEV/MSNR/sessions/indicators off).
+
+## Chart settings modal & TradingView-parity audit (2026-12-15)
+
+Original implementation (no TradingView code/assets copied). **Double-click**
+desktop / **double-tap** mobile on empty chart opens the Chart settings modal
+(bottom sheet on phones, centred dialog on desktop); ⚙ Settings toolbar button
+and Alt+S open it too. Double-clicking a drawing opens its object settings;
+double-clicking the price axis resets auto-scale; dragging the price axis
+stretches/compresses price. Right-click opens a context menu (settings, alert
+at price, horizontal line here, reset view, snapshot, fullscreen).
+
+Modal tabs: **Symbol** (body/wick/border colours with the wide colour picker,
+candle/line width sliders, wicks/borders/hollow/OHLC/last-price toggles,
+presets Classic/Mono/BX gold/Light), **Canvas** (background/grid/axis/crosshair
+colours, grid + crosshair styles, vertical/horizontal grid, watermark, axis
+font size), **Scales** (linear/log, full IANA timezone dropdown, invert,
+percent axis labels, bar-close countdown, reset scale/view), **Sessions**
+(Asia/London/NY shading toggle, colours, opacity). Every change applies live,
+persists to localStorage and syncs to the account like other settings; the
+Tools-panel chart settings stay in sync both ways. Clean-by-default is
+unchanged (sessions/overlays/indicators still off until enabled).
+
+Parity status (highest-impact gaps closed this pass): settings modal,
+context menu, price-axis drag/reset, hollow/border/wick control, grid styles,
+watermark, percent/invert scale, countdown, presets. Already present:
+23 drawing tools + floating toolbar, indicators incl. volume profile/VWAP/
+delta, replay, multi-pane, templates, alerts, screener, depth/tape, paper
+trading, backtest. Still honestly unavailable (not faked): Pine-style custom
+scripting, broker execution, footprint/order-book history, economic
+calendar/news, server-push alerts with the tab closed, Deriv volume/delta.
+- **Bar replay (TradingView-style):** Replay button enters select-start mode —
+  click/tap any bar to start there (or pick date/time + Go, or ⌖ Start to
+  reselect). Controls: play/pause (Space), speed 0.25×–20× (live change),
+  step ±1 / ±10 (arrow keys, Shift = 10), scrub slider, restart from start,
+  loop toggle, gold cut-line at the replay bar, future bars hidden, SEV scan
+  at the replay point using only candles closed by then.

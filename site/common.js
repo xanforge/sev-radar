@@ -206,5 +206,155 @@ window.SEV = (() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => populateTimeZones());
   new MutationObserver(() => populateTimeZones()).observe(document.documentElement, { childList: true, subtree: true });
 
-  return { esc, api, populateTimeZones, allTimeZones, showMsg, handleError, setupMessage, fmtMoney, addPasswordToggles, initNav };
+
+  /* ---- Wide colour picker: palette, gradients, opacity, recent, hex ----
+   * Enhances EVERY input[type=color] on every page. Full value (incl.
+   * #RRGGBBAA opacity / linear-gradient) lives in dataset.sevColor;
+   * input.value keeps the base #RRGGBB for native compatibility. */
+  const RECENT_KEY = 'sev-recent-colors';
+  function recentColors() {
+    try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; }
+  }
+  function pushRecent(v) {
+    const list = [v, ...recentColors().filter(x => x !== v)].slice(0, 18);
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch {}
+  }
+  function baseHex(v) {
+    const m = String(v || '').match(/#[0-9a-fA-F]{6}/);
+    return m ? m[0].toLowerCase() : '#e8b64c';
+  }
+  function alphaOf(v) {
+    const m = String(v || '').match(/^#([0-9a-fA-F]{8})$/);
+    return m ? parseInt(m[1].slice(6), 16) / 255 : 1;
+  }
+  function withAlpha(hex, a) {
+    const base = baseHex(hex);
+    if (a >= 0.999) return base;
+    return base + Math.round(a * 255).toString(16).padStart(2, '0');
+  }
+  function setColorValue(input, value, fire = true) {
+    input.dataset.sevColor = value;
+    input.value = baseHex(value);
+    const sw = input.parentElement && input.parentElement.querySelector('.sev-color-swatch');
+    if (sw) sw.style.background = value;
+    if (fire) {
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+  function hslHex(h, s, l) {
+    const c = document.createElement('canvas').getContext('2d');
+    c.fillStyle = `hsl(${h},${s}%,${l}%)`;
+    return c.fillStyle;
+  }
+  let pickerEl = null, pickerInput = null;
+  function closePicker() { if (pickerEl) pickerEl.remove(); pickerEl = null; pickerInput = null; }
+  function openPicker(input) {
+    closePicker(); pickerInput = input;
+    const current = input.dataset.sevColor || input.value || '#e8b64c';
+    const el = document.createElement('div');
+    el.className = 'sev-color-picker'; el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', 'Colour picker');
+    let palette = '';
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 14; col++) {
+        const c = col === 13 ? hslHex(0, 0, 96 - row * 13)
+          : hslHex(col * 27, 85, 88 - row * 10);
+        palette += `<button type="button" class="sev-sw" data-c="${c}" style="background:${c}" title="${c}" aria-label="${c}"></button>`;
+      }
+    }
+    const gradients = [
+      'linear-gradient(90deg,#f23645,#e8b64c)', 'linear-gradient(90deg,#2962ff,#35d99a)',
+      'linear-gradient(90deg,#b78bff,#ff3b57)', 'linear-gradient(90deg,#089981,#2962ff)',
+      'linear-gradient(90deg,#e8b64c,#35d99a)', 'linear-gradient(90deg,#131722,#5aa7ff)',
+      'linear-gradient(90deg,#ff9f43,#b78bff)', 'linear-gradient(90deg,#35d99a,#e8b64c,#f23645)',
+      'linear-gradient(90deg,#5aa7ff,#b78bff,#ff3b57)', 'linear-gradient(90deg,#000000,#787b86,#ffffff)'];
+    el.innerHTML =
+      '<div class="sev-cp-head"><b>Colour</b><span class="sev-cp-preview"></span>' +
+      '<button type="button" class="sev-cp-close" aria-label="Close">✕</button></div>' +
+      '<div class="sev-cp-grid">' + palette + '</div>' +
+      '<div class="sev-cp-label">Gradients</div><div class="sev-cp-grads">' +
+      gradients.map(g => `<button type="button" class="sev-grad" data-c="${g}" style="background:${g}" title="${g}" aria-label="Gradient"></button>`).join('') + '</div>' +
+      '<div class="sev-cp-label">Recent</div><div class="sev-cp-recent">' +
+      (recentColors().length ? recentColors().map(c => `<button type="button" class="sev-sw" data-c="${c}" style="background:${c}" title="${c}" aria-label="${c}"></button>`).join('') : '<span class="sev-cp-none">No recent colours yet</span>') + '</div>' +
+      '<label class="sev-cp-row">Opacity <input type="range" class="sev-cp-opacity" min="5" max="100" value="' + Math.round(alphaOf(current) * 100) + '"><span class="sev-cp-opval"></span></label>' +
+      '<div class="sev-cp-row"><input type="text" class="sev-cp-hex" value="' + esc(current) + '" aria-label="Custom hex or gradient" spellcheck="false">' +
+      '<button type="button" class="sev-cp-apply">Apply</button>' +
+      '<button type="button" class="sev-cp-native">Custom…</button></div>';
+    document.body.appendChild(el); pickerEl = el;
+    const r = input.getBoundingClientRect();
+    el.style.left = Math.max(8, Math.min(innerWidth - el.offsetWidth - 8, r.left)) + 'px';
+    el.style.top = (r.bottom + el.offsetHeight + 10 > innerHeight
+      ? Math.max(8, r.top - el.offsetHeight - 8) : r.bottom + 8) + 'px';
+    const preview = el.querySelector('.sev-cp-preview');
+    const hexBox = el.querySelector('.sev-cp-hex');
+    const op = el.querySelector('.sev-cp-opacity');
+    const opVal = el.querySelector('.sev-cp-opval');
+    const show = v => { preview.style.background = v; hexBox.value = v; opVal.textContent = Math.round(alphaOf(v) * 100) + '%'; };
+    show(current);
+    const choose = v => { setColorValue(input, v); pushRecent(v); show(v); };
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-c]');
+      if (b) { choose(b.dataset.c); return; }
+      if (e.target.closest('.sev-cp-close')) closePicker();
+      if (e.target.closest('.sev-cp-apply')) {
+        let v = hexBox.value.trim();
+        if (/^[0-9a-fA-F]{3,8}$/.test(v)) v = '#' + v;
+        if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v) ||
+            /^rgba?\([^)]+\)$/.test(v) || /^linear-gradient\(.+\)$/.test(v)) choose(v);
+        else hexBox.setAttribute('aria-invalid', 'true');
+      }
+      if (e.target.closest('.sev-cp-native')) { closePicker(); input.showPicker ? input.showPicker() : input.click(); }
+    });
+    op.addEventListener('input', () => {
+      const v = withAlpha(input.dataset.sevColor || input.value, op.value / 100);
+      setColorValue(input, v); show(v);
+    });
+    op.addEventListener('change', () => pushRecent(input.dataset.sevColor));
+    hexBox.addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('.sev-cp-apply').click(); });
+  }
+  document.addEventListener('pointerdown', e => {
+    if (pickerEl && !pickerEl.contains(e.target) && e.target !== pickerInput &&
+        !e.target.closest('.sev-color-wrap')) closePicker();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
+  function enhanceColors(root = document) {
+    root.querySelectorAll('input[type="color"]:not([data-sev-picker])').forEach(input => {
+      input.dataset.sevPicker = '1';
+      if (!input.dataset.sevColor) input.dataset.sevColor = input.value;
+      const wrap = document.createElement('span');
+      wrap.className = 'sev-color-wrap';
+      input.parentNode.insertBefore(wrap, input); wrap.appendChild(input);
+      const sw = document.createElement('span');
+      sw.className = 'sev-color-swatch'; sw.style.background = input.dataset.sevColor;
+      wrap.appendChild(sw);
+      input.addEventListener('click', e => { e.preventDefault(); openPicker(input); });
+      input.addEventListener('input', () => {
+        if (pickerInput !== input) { input.dataset.sevColor = input.value; sw.style.background = input.value; }
+      });
+    });
+  }
+  const cpStyle = document.createElement('style');
+  cpStyle.textContent =
+    '.sev-color-wrap{position:relative;display:inline-flex;flex:0 0 auto}' +
+    '.sev-color-wrap input[type=color]{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}' +
+    '.sev-color-swatch{display:block;width:40px;height:32px;border-radius:6px;border:1px solid rgba(255,255,255,.25);pointer-events:none}' +
+    '.drawing-toolbar .sev-color-swatch{width:38px;height:38px}' +
+    '.sev-color-picker{position:fixed;z-index:1300;width:min(340px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;background:#1e222d;color:#d1d4dc;border:1px solid #363a45;border-radius:10px;box-shadow:0 16px 48px rgba(0,0,0,.55);padding:12px;font:13px system-ui}' +
+    '.sev-cp-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}.sev-cp-preview{flex:1;height:26px;border-radius:6px;border:1px solid #363a45}' +
+    '.sev-cp-close{background:transparent;border:0;color:#d1d4dc;font-size:16px;cursor:pointer;min-width:36px;min-height:36px}' +
+    '.sev-cp-grid{display:grid;grid-template-columns:repeat(14,1fr);gap:3px}' +
+    '.sev-sw{aspect-ratio:1;border:1px solid rgba(255,255,255,.14);border-radius:4px;cursor:pointer;padding:0;min-height:18px}' +
+    '.sev-cp-label{color:#787b86;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:12px 0 6px}' +
+    '.sev-cp-grads{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.sev-grad{height:26px;border:1px solid rgba(255,255,255,.16);border-radius:6px;cursor:pointer}' +
+    '.sev-cp-recent{display:flex;flex-wrap:wrap;gap:5px}.sev-cp-recent .sev-sw{width:26px;height:26px}.sev-cp-none{color:#787b86}' +
+    '.sev-cp-row{display:flex;align-items:center;gap:8px;margin-top:12px}.sev-cp-row input[type=range]{flex:1;accent-color:#2962ff}' +
+    '.sev-cp-hex{flex:1;min-width:0;background:#2a2e39;border:1px solid #363a45;border-radius:6px;color:#d1d4dc;padding:8px}' +
+    '.sev-cp-apply,.sev-cp-native{background:#2962ff;color:#fff;border:0;border-radius:6px;padding:8px 11px;cursor:pointer;font-weight:600}.sev-cp-native{background:#2a2e39}';
+  document.head.appendChild(cpStyle);
+  enhanceColors();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => enhanceColors());
+  new MutationObserver(() => enhanceColors()).observe(document.documentElement, { childList: true, subtree: true });
+
+  return { esc, api, setColorValue, enhanceColors, populateTimeZones, allTimeZones, showMsg, handleError, setupMessage, fmtMoney, addPasswordToggles, initNav };
 })();

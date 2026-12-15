@@ -604,7 +604,14 @@
   var DEFAULT_CHART_SETTINGS = {
     upColor: '#35d99a', downColor: '#ff3b57',
     wickUpColor: '#35d99a', wickDownColor: '#ff3b57',
+    borderUpColor: '#35d99a', borderDownColor: '#ff3b57',
+    showBorders: true, showWicks: true, hollowCandles: false,
     background: '#101216', gridColor: '#1c212b', textColor: '#9aa3b2',
+    gridVisible: true, gridStyle: 'solid', vertGrid: true, horzGrid: true,
+    crosshairColor: '#9598a1', crosshairStyle: 'dashed',
+    lastPriceLine: true, lastPriceLabel: true, showOhlc: true,
+    watermark: true, axisFontSize: 11, invertScale: false,
+    percentScale: false, countdown: false,
     lineWidth: 1.4, candleWidth: 0.65,
     timezone: 'UTC', scale: 'linear',
     sessions: false, msnr: false, sevOverlay: false,
@@ -649,8 +656,11 @@
     return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dflt;
   }
   function cleanColor(v, dflt) {
-    return (typeof v === 'string' &&
-      /^#[0-9a-fA-F]{6}$/.test(v)) ? v : dflt;
+    if (typeof v !== 'string' || v.length > 180) return dflt;
+    if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v)) return v;
+    if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d+)\s*)?\)$/.test(v)) return v;
+    if (/^linear-gradient\(\s*\d{1,3}deg(?:\s*,\s*(?:#[0-9a-fA-F]{3,8}|rgba?\([^)]+\))(?:\s+\d{1,3}%)?){2,6}\s*\)$/.test(v)) return v;
+    return dflt;
   }
   function sanitizeSevParams(input) {
     var p = Object.assign({}, DEFAULT_SEV_PARAMS, input || {});
@@ -676,8 +686,9 @@
   }
   function sanitizeChartSettings(input) {
     var d = DEFAULT_CHART_SETTINGS, c = Object.assign({}, d, input || {});
-    ['upColor', 'downColor', 'wickUpColor', 'wickDownColor', 'background',
-     'gridColor', 'textColor'].forEach(function (k) {
+    ['upColor', 'downColor', 'wickUpColor', 'wickDownColor', 'borderUpColor',
+     'borderDownColor', 'background', 'gridColor', 'textColor',
+     'crosshairColor'].forEach(function (k) {
       c[k] = cleanColor(c[k], d[k]);
     });
     c.lineWidth = clampNum(c.lineWidth, 0.5, 5, d.lineWidth);
@@ -685,6 +696,14 @@
     c.timezone = (typeof c.timezone === 'string' && c.timezone.length <= 64)
       ? c.timezone : 'UTC';
     c.scale = c.scale === 'log' ? 'log' : 'linear';
+    ['showBorders','showWicks','hollowCandles','gridVisible','vertGrid',
+     'horzGrid','lastPriceLine','lastPriceLabel','showOhlc','watermark',
+     'invertScale','percentScale','countdown'].forEach(function (k) {
+      c[k] = c[k] == null ? d[k] : !!c[k];
+    });
+    c.gridStyle = ['solid','dashed','dotted'].indexOf(c.gridStyle) >= 0 ? c.gridStyle : 'solid';
+    c.crosshairStyle = ['solid','dashed','dotted'].indexOf(c.crosshairStyle) >= 0 ? c.crosshairStyle : 'dashed';
+    c.axisFontSize = clampNum(c.axisFontSize, 9, 18, d.axisFontSize);
     c.sessions = !!c.sessions; c.msnr = !!c.msnr;
     c.sevOverlay = !!c.sevOverlay; c.magnet = !!c.magnet;
     c.syncCrosshair = !!c.syncCrosshair;

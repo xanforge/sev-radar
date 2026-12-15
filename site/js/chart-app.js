@@ -62,11 +62,33 @@
     gold: '#e8b64c', blue: '#5aa7ff', purple: '#b78bff', zone: 'rgba(232,182,76,.14)',
   };
 
+  function colorOf(el) { return el ? (el.dataset.sevColor || el.value) : '#e8b64c'; }
+  function setColor(el, v) {
+    if (!el) return;
+    if (window.SEV && SEV.setColorValue) SEV.setColorValue(el, v, false);
+    else { el.dataset.sevColor = v; el.value = String(v).match(/#[0-9a-fA-F]{6}/)?.[0] || '#e8b64c'; }
+  }
+  function paint(color, x0, y0, x1, y1) {
+    var m = String(color || '').match(/^linear-gradient\(\s*(\d{1,3})deg\s*,(.+)\)$/);
+    if (!m) return color;
+    var rad = (parseFloat(m[1]) - 90) * Math.PI / 180;
+    var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    var len = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1) / 2;
+    var grad = ctx.createLinearGradient(cx - Math.cos(rad) * len, cy - Math.sin(rad) * len,
+      cx + Math.cos(rad) * len, cy + Math.sin(rad) * len);
+    var stops = m[2].match(/(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\))(?:\s+(\d{1,3})%)?/g) || [];
+    stops.forEach(function (stop, i) {
+      var parts = stop.trim().split(/\s+(?=\d+%$)/);
+      var at = parts[1] ? parseFloat(parts[1]) / 100 : (stops.length > 1 ? i / (stops.length - 1) : 0);
+      try { grad.addColorStop(Math.max(0, Math.min(1, at)), parts[0]); } catch (_) {}
+    });
+    return grad;
+  }
   var els = {};
   ['symbolSelect', 'tfGroup', 'chainSelect', 'sevBtn', 'replayBtn', 'chart',
    'ohlcReadout', 'statusLine', 'demoBadge', 'staleBadge', 'demoFoot', 'sevSummary',
    'sevReasons', 'drawTools', 'clearDrawings', 'replayBar', 'rpBack', 'rpPlay',
-   'rpFwd', 'rpSpeed', 'rpSlider', 'rpLabel', 'rpSev', 'rpExit', 'indGrid',
+   'rpFwd', 'rpSpeed', 'rpSlider', 'rpLabel', 'rpSev', 'rpExit', 'rpSelectStart', 'rpRestart', 'rpBack10', 'rpFwd10', 'rpLoop', 'rpStartDate', 'rpGoDate', 'indGrid',
    'btRun', 'btStatus', 'btResults', 'btTrades', 'equityCanvas', 'btExport',
    'btCsv', 'btJson', 'btMinRR', 'btGrades', 'btFees', 'btSlippage',
    'btSpread', 'btExpiry', 'btBars', 'msnrToggle', 'sevOverlayToggle', 'syncBadge',
@@ -87,7 +109,7 @@
    'paperTarget','paperUnits','riskCalc','paperLong','paperShort',
    'paperResults','journalNote','journalAdd','journalExport','journalList',
    'symbolSearch','symbolList','indicatorsBtn','alertBtn','objectList','drawingColor','drawingWidth','drawingDashed',
-   'drawingStyleApply','csvExport','btSweep','btSweepResults'].forEach(function (id) {
+   'drawingStyleApply','csvExport','btSweep','btSweepResults','drawingToolbar','drawingToolbarName','dtColor','dtWidth','dtStyle','dtClone','dtLock','dtHide','dtSettings','dtDelete','dtClose','chartSettingsBtn','chartSettingsModal','chartSettingsModalBody','csSessionsToggle','csDefaults','csResetScale','csResetView','chartContextMenu'].forEach(function (id) {
     els[id] = document.getElementById(id);
   });
 
@@ -97,11 +119,11 @@
     view: { end: 0, bars: 120 }, // end = float index just past last visible bar
     cross: null, tool: 'cursor', pendingPoint: null,
     drawings: [], sev: null, chainsCache: {},
-    replay: { active: false, idx: 0, playing: false, timer: null },
+    replay: { active: false, idx: 0, startIdx: 0, playing: false, timer: null, selecting: false },
     lastBacktest: null, indCache: null, msnrCache: null,
     selected: -1, measure: null, history: E.createHistory(60),
     avwapAnchorTime: null, lastPrice: null, prevPrices: {},
-    panes: [], crossTime: null, compare: null,
+    panes: [], crossTime: null, compare: null, priceScaleFactor: 1,
     access: { tier: 'free', loggedIn: false, features: {}, limits: {} },
   };
 
@@ -471,6 +493,60 @@
     state.history.push(state.drawings);
     updateUndoButtons(); renderObjects();
   }
+  function selectedDrawing() { return state.drawings[state.selected] || null; }
+  function syncDrawingStyleInputs(d) {
+    if (!d) return;
+    var color = d.color || '#e8b64c';
+    setColor(els.drawingColor, color);
+    if (els.drawingWidth) els.drawingWidth.value = d.width || 1.6;
+    if (els.drawingDashed) els.drawingDashed.checked = !!(d.dashed || d.style === 'dashed');
+    setColor(els.dtColor, color);
+    if (els.dtWidth) els.dtWidth.value = String(d.width || 1.6);
+    if (els.dtStyle) els.dtStyle.value = d.style || (d.dashed ? 'dashed' : 'solid');
+  }
+  function updateDrawingToolbar() {
+    var bar = els.drawingToolbar, d = selectedDrawing();
+    if (!bar) return;
+    if (!d || d.hidden || !geom || !canvas.parentElement) { bar.hidden = true; return; }
+    var pts = drawingPointsPx(d);
+    if (!pts.length) { bar.hidden = true; return; }
+    var xs = pts.map(function (p) { return p.x; }), ys = pts.map(function (p) { return p.y; });
+    var box = canvas.parentElement.getBoundingClientRect();
+    var cx = d.type === 'horizontal' || d.type === 'hray' ? geom.plotW / 2 :
+      (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2;
+    var top = d.type === 'vertical' ? 64 : Math.min.apply(null, ys);
+    bar.hidden = false;
+    syncDrawingStyleInputs(d);
+    els.drawingToolbarName.textContent = d.type + (d.locked ? ' · locked' : '');
+    els.dtLock.textContent = d.locked ? '🔒' : '🔓';
+    els.dtLock.title = d.locked ? 'Unlock' : 'Lock';
+    els.dtLock.classList.toggle('active', !!d.locked);
+    els.dtHide.textContent = d.hidden ? '◌' : '◉';
+    els.dtDelete.disabled = !!d.locked;
+    var half = Math.min(bar.offsetWidth / 2, box.width / 2 - 4);
+    var left = Math.max(half + 4, Math.min(box.width - half - 4, cx));
+    var y = top - 12;
+    if (y < bar.offsetHeight + 8) { // flip below the drawing near chart top
+      bar.style.transform = 'translate(-50%,0)';
+      y = Math.min(box.height - bar.offsetHeight - 8, Math.max.apply(null, ys) + 14);
+    } else bar.style.transform = 'translate(-50%,-100%)';
+    bar.style.left = left + 'px';
+    bar.style.top = Math.max(4, y) + 'px';
+  }
+  function selectDrawing(i) {
+    state.selected = i;
+    renderObjects(); draw();
+  }
+  function cloneSelectedDrawing() {
+    var d = selectedDrawing(); if (!d) return;
+    var copy = JSON.parse(JSON.stringify(d));
+    copy.locked = false; copy.hidden = false;
+    copy.points = copy.points.map(function (pt) {
+      return { time: pt.time + TF_SEC[state.tf], price: pt.price };
+    });
+    state.drawings.push(copy); state.selected = state.drawings.length - 1;
+    commitDrawings(); draw();
+  }
   function updateUndoButtons() {
     if (els.undoBtn) els.undoBtn.disabled = !state.history.canUndo();
     if (els.redoBtn) els.redoBtn.disabled = !state.history.canRedo();
@@ -496,7 +572,7 @@
       cfg.params[el.dataset.param] = parseFloat(el.value) || 0;
     });
     els.indGrid.querySelectorAll('[data-color]').forEach(function (el) {
-      cfg.colors[el.dataset.color] = el.value;
+      cfg.colors[el.dataset.color] = colorOf(el);
     });
     cfg.profileMode = els.profileMode.value;
     cfg.profileBars = parseInt(els.profileBars.value, 10) || 100;
@@ -517,7 +593,7 @@
     });
     els.indGrid.querySelectorAll('[data-color]').forEach(function (el) {
       if (cfg.colors && cfg.colors[el.dataset.color]) {
-        el.value = cfg.colors[el.dataset.color];
+        setColor(el, cfg.colors[el.dataset.color]);
       }
     });
     if (cfg.profileMode) els.profileMode.value = cfg.profileMode;
@@ -616,6 +692,10 @@
     }
     if (!isFinite(lo) || hi <= lo) { lo = 0; hi = 1; }
     var pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    if (state.priceScaleFactor && state.priceScaleFactor !== 1) {
+      var mid = (lo + hi) / 2, half = (hi - lo) / 2 * state.priceScaleFactor;
+      lo = mid - half; hi = mid + half;
+    }
     var y = mainH;
     panes.forEach(function (p) { p.y = y; y += p.h; });
     return {
@@ -631,12 +711,16 @@
   }
   function yOf(g, price) {
     var lo = scaleT(g.lo), hi = scaleT(g.hi);
-    return g.mainH - (scaleT(price) - lo) / (hi - lo) * g.mainH;
+    var t = (scaleT(price) - lo) / (hi - lo);
+    if (chartSet().invertScale) t = 1 - t;
+    return g.mainH - t * g.mainH;
   }
   function idxAtX(g, x) { return g.start + x / g.barW - 0.5; }
   function priceAtY(g, y) {
     var lo = scaleT(g.lo), hi = scaleT(g.hi);
-    var v = lo + (g.mainH - y) / g.mainH * (hi - lo);
+    var t = (g.mainH - y) / g.mainH;
+    if (chartSet().invertScale) t = 1 - t;
+    var v = lo + t * (hi - lo);
     return chartSet().scale === 'log' && g.lo > 0 ? Math.pow(10, v) : v;
   }
   function timeOfIdx(idx) {
@@ -650,7 +734,7 @@
 
   // ----------------------------------------------------------------- draw
   function line(g, series, color, width) {
-    ctx.strokeStyle = color; ctx.lineWidth = width || 1.2;
+    ctx.strokeStyle = paint(color, 0, 0, g.plotW, g.mainH); ctx.lineWidth = width || 1.2;
     ctx.beginPath();
     var started = false;
     for (var i = g.i0; i <= g.i1; i++) {
@@ -662,7 +746,7 @@
     ctx.stroke();
   }
   function paneLine(g, pane, series, lo, hi, color) {
-    ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.beginPath();
+    ctx.strokeStyle = paint(color, 0, pane.y, g.plotW, pane.y + pane.h); ctx.lineWidth = 1.2; ctx.beginPath();
     var started = false;
     for (var i = g.i0; i <= g.i1; i++) {
       var v = series[i];
@@ -751,10 +835,16 @@
 
 
   function hexA(hex, alpha) {
-    var n = parseInt(String(hex).slice(1), 16);
-    if (isNaN(n)) return hex;
-    return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' +
-      (n & 255) + ',' + alpha + ')';
+    var str = String(hex || '');
+    if (str.indexOf('linear-gradient') === 0) return paint(str, 0, 0, geom ? geom.plotW : 300, geom ? geom.mainH : 200);
+    var m = str.match(/^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/);
+    if (m) {
+      var n = parseInt(m[1], 16), a = alpha * (m[2] ? parseInt(m[2], 16) / 255 : 1);
+      return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
+    }
+    var r = str.match(/^rgba?\(([^)]+)\)$/);
+    if (r) { var p = r[1].split(',').map(Number); return 'rgba(' + p[0] + ',' + p[1] + ',' + p[2] + ',' + alpha * (p[3] == null ? 1 : p[3]) + ')'; }
+    return hex;
   }
   // Session shading: contiguous runs by primary session (NY > London >
   // Asia in overlaps), UTC windows from the engine.
@@ -919,11 +1009,15 @@
         return { x: xOf(g, idxOfTime(p.time)), y: yOf(g, p.price), price: p.price };
       });
       var isSel = di === state.selected && !d.preview;
-      ctx.strokeStyle = d.preview ? COLORS.gold : isSel ? COLORS.gold :
-        (d.color || COLORS.blue);
-      ctx.fillStyle = isSel ? COLORS.gold : (d.color || COLORS.blue);
+      var dPaint = paint(d.color || COLORS.blue,
+        Math.min.apply(null, pts.map(function (p) { return p.x; }).concat([0])),
+        Math.min.apply(null, pts.map(function (p) { return p.y; }).concat([0])),
+        Math.max.apply(null, pts.map(function (p) { return p.x; }).concat([g.plotW])),
+        Math.max.apply(null, pts.map(function (p) { return p.y; }).concat([g.mainH])));
+      ctx.strokeStyle = d.preview ? COLORS.gold : isSel ? COLORS.gold : dPaint;
+      ctx.fillStyle = isSel ? COLORS.gold : dPaint;
       ctx.lineWidth = (d.width || chartSet().lineWidth) + (isSel ? 0.8 : 0);
-      ctx.setLineDash(d.dashed ? [6, 4] : []);
+      ctx.setLineDash(d.style === 'dotted' ? [1.5, 4] : (d.dashed || d.style === 'dashed') ? [6, 4] : []);
       if (d.type === 'vertical' && pts[0]) {
         ctx.beginPath(); ctx.moveTo(pts[0].x, 0); ctx.lineTo(pts[0].x, g.mainH); ctx.stroke();
       } else if (d.type === 'hray' && pts[0]) {
@@ -1038,7 +1132,7 @@
   function draw() { // coalesce bursts (pan/zoom/crosshair) into one frame
     if (drawQueued) return;
     drawQueued = true;
-    requestAnimationFrame(function () { drawQueued = false; drawNow(); });
+    requestAnimationFrame(function () { drawQueued = false; drawNow(); updateDrawingToolbar(); });
   }
   function drawNow() {
     var rect = canvas.getBoundingClientRect();
@@ -1051,28 +1145,52 @@
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     var w = rect.width, h = rect.height;
-    ctx.fillStyle = chartSet().background;
+    ctx.fillStyle = paint(chartSet().background, 0, 0, w, h);
     ctx.fillRect(0, 0, w, h);
     if (!state.candles.length) return;
     var g = geom = computeGeom(w, h);
     var ind = g.ind;
 
     drawSessions(g);
+    if (chartSet().watermark) {
+      ctx.save(); ctx.globalAlpha = 0.055; ctx.fillStyle = chartSet().textColor;
+      ctx.font = '800 ' + Math.max(34, Math.min(72, g.plotW / 7)) + 'px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText(state.symbol, g.plotW / 2, g.mainH / 2);
+      ctx.restore(); ctx.textAlign = 'left';
+    }
     // grid + price axis (geometric steps on log scale)
-    ctx.font = '11px system-ui'; ctx.fillStyle = chartSet().textColor;
+    var axisFs = chartSet().axisFontSize || 11;
+    ctx.font = axisFs + 'px system-ui'; ctx.fillStyle = chartSet().textColor;
+    var dashFor = function (s) { return s === 'dashed' ? [6, 5] : s === 'dotted' ? [2, 4] : []; };
+    var pctBase = state.candles[g.i0] ? state.candles[g.i0].close : null;
     for (var k = 0; k <= 6; k++) {
       var price = chartSet().scale === 'log' && g.lo > 0
         ? g.lo * Math.pow(g.hi / g.lo, k / 6)
         : g.lo + (g.hi - g.lo) * k / 6;
       var y = yOf(g, price);
-      ctx.strokeStyle = chartSet().gridColor; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(g.plotW, y); ctx.stroke();
-      ctx.fillText(fmtP(price), g.plotW + 6, y + 3);
+      if (chartSet().gridVisible && chartSet().horzGrid) {
+        ctx.strokeStyle = paint(chartSet().gridColor, 0, 0, g.plotW, g.mainH);
+        ctx.lineWidth = 1; ctx.setLineDash(dashFor(chartSet().gridStyle));
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(g.plotW, y); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.fillStyle = chartSet().textColor;
+      ctx.fillText(chartSet().percentScale && pctBase
+        ? ((price / pctBase - 1) * 100).toFixed(2) + '%'
+        : fmtP(price), g.plotW + 6, y + 3);
     }
-    // time axis
+    // time axis (+ optional vertical grid)
     var step = Math.max(1, Math.floor(state.view.bars / 6));
     for (var ti = Math.ceil(g.start / step) * step; ti < g.end; ti += step) {
       if (ti < 0 || ti >= state.candles.length) continue;
+      if (chartSet().gridVisible && chartSet().vertGrid) {
+        ctx.strokeStyle = paint(chartSet().gridColor, 0, 0, g.plotW, g.mainH);
+        ctx.lineWidth = 1; ctx.setLineDash(dashFor(chartSet().gridStyle));
+        ctx.beginPath(); ctx.moveTo(xOf(g, ti), 0);
+        ctx.lineTo(xOf(g, ti), g.mainH); ctx.stroke(); ctx.setLineDash([]);
+      }
+      ctx.fillStyle = chartSet().textColor;
       ctx.fillText(fmtTime(state.candles[ti].time, state.tf), xOf(g, ti) - 24, h - 6);
     }
 
@@ -1130,8 +1248,10 @@
         var cx = xOf(g, ci);
         ctx.strokeStyle = up ? chartSet().wickUpColor : chartSet().wickDownColor;
         ctx.fillStyle = col; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(cx, yOf(g, c.high));
-        ctx.lineTo(cx, yOf(g, c.low)); ctx.stroke();
+        if (chartSet().showWicks) {
+          ctx.beginPath(); ctx.moveTo(cx, yOf(g, c.high));
+          ctx.lineTo(cx, yOf(g, c.low)); ctx.stroke();
+        }
         if (chartType === 'bars') {
           ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, chartSet().lineWidth);
           ctx.beginPath();
@@ -1140,8 +1260,17 @@
           ctx.stroke();
         } else {
           var yO = yOf(g, c.open), yC = yOf(g, c.close);
-          ctx.fillRect(cx - bodyW / 2, Math.min(yO, yC), bodyW,
-            Math.max(1, Math.abs(yC - yO)));
+          var bodyH = Math.max(1, Math.abs(yC - yO));
+          if (chartSet().hollowCandles && up) {
+            ctx.strokeStyle = up ? chartSet().borderUpColor : chartSet().borderDownColor;
+            ctx.strokeRect(cx - bodyW / 2, Math.min(yO, yC), bodyW, bodyH);
+          } else {
+            ctx.fillRect(cx - bodyW / 2, Math.min(yO, yC), bodyW, bodyH);
+            if (chartSet().showBorders && bodyW > 2) {
+              ctx.strokeStyle = up ? chartSet().borderUpColor : chartSet().borderDownColor;
+              ctx.strokeRect(cx - bodyW / 2, Math.min(yO, yC), bodyW, bodyH);
+            }
+          }
         }
       }
     }
@@ -1334,22 +1463,35 @@
 
     // last price line + axis tag (TradingView-style)
     var lastC = state.candles[visibleCount() - 1];
-    if (lastC && !state.replay.active) {
+    if (lastC && !state.replay.active && (chartSet().lastPriceLine || chartSet().lastPriceLabel)) {
       var ly = yOf(g, lastC.close);
       if (ly >= 0 && ly <= g.mainH) {
         var lcol = lastC.close >= lastC.open ? chartSet().upColor : chartSet().downColor;
-        ctx.strokeStyle = hexA(lcol, 0.65); ctx.setLineDash([5, 4]); ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(g.plotW, ly); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = lcol; ctx.fillRect(g.plotW + 1, ly - 10, 70, 20);
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui';
-        ctx.fillText(fmtP(lastC.close), g.plotW + 6, ly + 4);
+        if (chartSet().lastPriceLine) {
+          ctx.strokeStyle = hexA(lcol, 0.65); ctx.setLineDash([5, 4]); ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(g.plotW, ly); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (chartSet().lastPriceLabel) {
+          ctx.fillStyle = lcol; ctx.fillRect(g.plotW + 1, ly - 10, 70, 20);
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui';
+          ctx.fillText(fmtP(lastC.close), g.plotW + 6, ly + 4);
+          if (chartSet().countdown) {
+            var remain = Math.max(0, lastC.time + (TF_SEC[state.tf] || 900) -
+              Math.floor(Date.now() / 1000));
+            var mm = String(Math.floor(remain / 60)).padStart(2, '0');
+            var ss = String(remain % 60).padStart(2, '0');
+            ctx.fillStyle = chartSet().textColor; ctx.font = '10px system-ui';
+            ctx.fillText(mm + ':' + ss, g.plotW + 6, ly + 24);
+          }
+        }
       }
     }
     // crosshair
     if (state.cross && state.cross.x <= g.plotW) {
-      ctx.strokeStyle = 'rgba(242,243,245,.35)';
-      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = hexA(chartSet().crosshairColor, 0.55);
+      ctx.setLineDash(chartSet().crosshairStyle === 'solid' ? []
+        : chartSet().crosshairStyle === 'dotted' ? [2, 4] : [4, 4]);
       ctx.beginPath();
       ctx.moveTo(state.cross.x, 0); ctx.lineTo(state.cross.x, g.mainH);
       if (state.cross.y <= g.mainH) {
@@ -1370,11 +1512,20 @@
     }
     if (state.replay.active) {
       ctx.fillStyle = COLORS.gold; ctx.font = 'bold 12px system-ui';
-      ctx.fillText('REPLAY — future hidden', 10, 18);
+      ctx.fillText(state.replay.selecting
+        ? 'REPLAY — click a bar to set start'
+        : 'REPLAY — future hidden', 10, 18);
+      var rx = xOf(g, state.replay.idx) + g.barW / 2;
+      if (rx >= 0 && rx <= g.plotW) {
+        ctx.strokeStyle = 'rgba(232,182,76,.75)'; ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.moveTo(rx, 0); ctx.lineTo(rx, g.mainH); ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
   }
 
   function updateReadout(idx) {
+    els.ohlcReadout.style.display = chartSet().showOhlc ? '' : 'none';
     var c = state.candles[idx];
     if (!c) { els.ohlcReadout.textContent = '—'; return; }
     var chg = c.open ? (c.close - c.open) / c.open * 100 : 0;
@@ -1392,6 +1543,7 @@
 
   // ------------------------------------------------------------ interaction
   var pointers = new Map(), drag = null, pinchDist = 0;
+  var lastTap = null, tapStart = null;
   function evtPos(e) {
     var r = canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -1508,6 +1660,22 @@
       drag = null;
       return;
     }
+    tapStart = { t: Date.now(), x: pos.x, y: pos.y, pointerType: e.pointerType };
+    if (state.replay.selecting && geom) {
+      var sIdx = Math.round(idxAtX(geom, pos.x));
+      state.replay.selecting = false;
+      els.rpSelectStart.classList.remove('armed');
+      els.rpSelectStart.textContent = '⌖ Start';
+      state.replay.startIdx = Math.max(30, Math.min(state.candles.length - 1, sIdx));
+      setReplayIdx(state.replay.startIdx);
+      toast('Replay start set at bar ' + (state.replay.startIdx + 1) +
+        ' — press ▶ to play.');
+      return;
+    }
+    if (geom && pos.x > geom.plotW && (state.tool === 'cursor' || state.tool === 'select')) {
+      drag = { axisScale: true, y: pos.y, factor: state.priceScaleFactor || 1 };
+      return;
+    }
     if (state.tool === 'eraser') { eraseAt(pos); return; }
     if (state.tool === 'cursor' || state.tool === 'select') {
       var hit = hitDrawing(pos);
@@ -1540,7 +1708,11 @@
       draw();
       return;
     }
-    if (drag && drag.moveDrawing != null && geom) {
+    if (drag && drag.axisScale) {
+      state.priceScaleFactor = Math.max(0.15, Math.min(6,
+        drag.factor * Math.exp((pos.y - drag.y) / 180)));
+      draw();
+    } else if (drag && drag.moveDrawing != null && geom) {
       var d = state.drawings[drag.moveDrawing];
       if (d) {
         var dt = timeOfIdx(idxAtX(geom, pos.x)) -
@@ -1578,6 +1750,22 @@
     draw();
   });
   function endPointer(e) {
+    var pos = evtPos(e);
+    // Double-tap (touch/pen): two quick taps on empty chart = settings.
+    if (e.type === 'pointerup' && tapStart && e.pointerType !== 'mouse' &&
+        Date.now() - tapStart.t < 300 &&
+        Math.hypot(pos.x - tapStart.x, pos.y - tapStart.y) < 14 &&
+        (state.tool === 'cursor' || state.tool === 'select') &&
+        !(drag && drag.axisScale)) {
+      var now = Date.now();
+      if (lastTap && now - lastTap.t < 380 &&
+          Math.hypot(pos.x - lastTap.x, pos.y - lastTap.y) < 44) {
+        lastTap = null;
+        if (geom && pos.x > geom.plotW) resetPriceScale();
+        else if (hitDrawing(pos).index < 0) openChartSettings('symbol');
+      } else lastTap = { t: now, x: pos.x, y: pos.y };
+    }
+    tapStart = null;
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinchDist = 0;
     if (drag && drag.moveDrawing != null && drag.moved) commitDrawings();
@@ -1669,15 +1857,29 @@
 
 
   // ------------------------------------------ settings UI / templates
+  function setSettingInput(el, v) {
+    if (v == null) return;
+    if (el.type === 'color') setColor(el, v);
+    else if (el.type === 'checkbox') el.checked = !!v;
+    else el.value = v;
+  }
+  function syncSettingInputs() {
+    var cs = chartSet();
+    [els.chartSettings, els.chartSettingsModalBody].forEach(function (root) {
+      if (!root) return;
+      root.querySelectorAll('[data-set]').forEach(function (el) {
+        setSettingInput(el, cs[el.dataset.set]);
+      });
+      root.querySelectorAll('[data-session-color]').forEach(function (el) {
+        setColor(el, cs.sessionColors[el.dataset.sessionColor]);
+      });
+    });
+    if (els.csSessionsToggle) els.csSessionsToggle.checked = cs.sessions;
+    els.ohlcReadout.style.display = cs.showOhlc ? '' : 'none';
+  }
   function applySettingsToUi() {
     var cs = chartSet(), P = sevParams(), as = settings.alertSettings;
-    els.chartSettings.querySelectorAll('[data-set]').forEach(function (el) {
-      var k = el.dataset.set;
-      if (cs[k] != null) el.value = cs[k];
-    });
-    els.chartSettings.querySelectorAll('[data-session-color]').forEach(function (el) {
-      el.value = cs.sessionColors[el.dataset.sessionColor];
-    });
+    syncSettingInputs();
     els.sevParams.querySelectorAll('[data-sev]').forEach(function (el) {
       var k = el.dataset.sev;
       el.value = k === 'gradeFilter' ? P.gradeFilter.join(',') : P[k];
@@ -1702,7 +1904,7 @@
     els.profileBins.value = cs.profileBins;
     els.indGrid.querySelectorAll('[data-color]').forEach(function (el) {
       var col = cs.indicatorColors[el.dataset.color];
-      if (col) el.value = col;
+      if (col) setColor(el, col);
     });
     els.alertSound.checked = as.sound;
     els.alertNotify.checked = as.notification;
@@ -1722,16 +1924,22 @@
     state.indCache = null;
     draw();
   }
-  function collectSettingsFromUi() {
+  function collectSettingsFromUi(root) {
     var cs = chartSet();
-    els.chartSettings.querySelectorAll('[data-set]').forEach(function (el) {
+    root = root || els.chartSettings;
+    root.querySelectorAll('[data-set]').forEach(function (el) {
       var k = el.dataset.set;
-      cs[k] = el.type === 'number' ? parseFloat(el.value) : el.value;
+      cs[k] = el.type === 'checkbox' ? el.checked
+        : (el.type === 'number' || el.type === 'range') ? parseFloat(el.value)
+        : el.type === 'color' ? colorOf(el) : el.value;
     });
-    els.chartSettings.querySelectorAll('[data-session-color]').forEach(function (el) {
-      cs.sessionColors[el.dataset.sessionColor] = el.value;
+    root.querySelectorAll('[data-session-color]').forEach(function (el) {
+      cs.sessionColors[el.dataset.sessionColor] = colorOf(el);
     });
-    cs.sessions = els.sessionsToggle.checked;
+    cs.sessions = root === els.chartSettingsModalBody && els.csSessionsToggle
+      ? els.csSessionsToggle.checked : els.sessionsToggle.checked;
+    els.sessionsToggle.checked = cs.sessions;
+    if (els.csSessionsToggle) els.csSessionsToggle.checked = cs.sessions;
     cs.msnr = els.msnrToggle.checked;
     cs.sevOverlay = els.sevOverlayToggle.checked;
     cs.indicators = cs.indicators || {};
@@ -1751,7 +1959,7 @@
     cs.profileBars = parseInt(els.profileBars.value, 10) || 100;
     cs.profileBins = parseInt(els.profileBins.value, 10) || 24;
     els.indGrid.querySelectorAll('[data-color]').forEach(function (el) {
-      cs.indicatorColors[el.dataset.color] = el.value;
+      cs.indicatorColors[el.dataset.color] = colorOf(el);
     });
     var P = {};
     els.sevParams.querySelectorAll('[data-sev]').forEach(function (el) {
@@ -1768,8 +1976,9 @@
     };
     persistSettings();
   }
-  function settingsChanged() {
-    collectSettingsFromUi();
+  function settingsChanged(root) {
+    collectSettingsFromUi(root && root.querySelectorAll ? root : undefined);
+    syncSettingInputs();
     applyBtDefaults();
     restartAlertPoll();
     state.indCache = null;
@@ -1786,9 +1995,17 @@
     els.btExpiry.value = P.expiryBars;
   }
   [els.chartSettings, els.sevParams].forEach(function (root) {
-    root.addEventListener('input', settingsChanged);
-    root.addEventListener('change', settingsChanged);
+    root.addEventListener('input', function () { settingsChanged(root); });
+    root.addEventListener('change', function () { settingsChanged(root); });
   });
+  if (els.chartSettingsModalBody) {
+    els.chartSettingsModalBody.addEventListener('input', function () {
+      settingsChanged(els.chartSettingsModalBody);
+    });
+    els.chartSettingsModalBody.addEventListener('change', function () {
+      settingsChanged(els.chartSettingsModalBody);
+    });
+  }
   [els.sessionsToggle, els.magnetToggle, els.syncCrossToggle,
    els.profileMode, els.profileBars, els.profileBins].forEach(function (el) {
     el.addEventListener('change', settingsChanged);
@@ -1824,6 +2041,138 @@
     settings.alertSettings = Object.assign({}, E.DEFAULT_ALERT_SETTINGS);
     persistSettings();
     applySettingsToUi();
+  });
+
+
+  // ---------------- chart settings modal (double-click / double-tap)
+  var csReturnFocus = null;
+  function openChartSettings(tab) {
+    if (!els.chartSettingsModal) return;
+    syncSettingInputs();
+    csReturnFocus = document.activeElement;
+    els.chartSettingsModal.hidden = false;
+    if (tab) switchCsTab(tab);
+    var x = els.chartSettingsModal.querySelector('.cs-x');
+    if (x) x.focus({ preventScroll: true });
+  }
+  function closeChartSettings() {
+    if (!els.chartSettingsModal || els.chartSettingsModal.hidden) return;
+    els.chartSettingsModal.hidden = true;
+    collectSettingsFromUi(els.chartSettingsModalBody);
+    syncSettingInputs(); draw(); drawMiniPanes();
+    if (csReturnFocus && csReturnFocus.focus) csReturnFocus.focus({ preventScroll: true });
+  }
+  function switchCsTab(name) {
+    els.chartSettingsModal.querySelectorAll('[data-cs-tab]').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.csTab === name);
+    });
+    els.chartSettingsModal.querySelectorAll('[data-cs-pane]').forEach(function (s) {
+      s.hidden = s.dataset.csPane !== name;
+    });
+  }
+  function resetPriceScale() { state.priceScaleFactor = 1; draw(); drawMiniPanes(); }
+  function resetChartView() {
+    state.priceScaleFactor = 1;
+    state.view.bars = 120; state.view.end = visibleCount() + 4;
+    clampView(); draw(); drawMiniPanes();
+  }
+  if (els.chartSettingsBtn) els.chartSettingsBtn.addEventListener('click', function () {
+    openChartSettings('symbol');
+  });
+  if (els.chartSettingsModal) {
+    els.chartSettingsModal.querySelectorAll('[data-cs-close]').forEach(function (el) {
+      el.addEventListener('click', closeChartSettings);
+    });
+    els.chartSettingsModal.querySelectorAll('[data-cs-tab]').forEach(function (b) {
+      b.addEventListener('click', function () { switchCsTab(b.dataset.csTab); });
+    });
+    els.chartSettingsModal.querySelectorAll('[data-cs-preset]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var cs = chartSet(), presets = {
+          classic: { upColor:'#089981', downColor:'#f23645', wickUpColor:'#089981', wickDownColor:'#f23645', borderUpColor:'#089981', borderDownColor:'#f23645', background:'#131722', gridColor:'#1e222d', textColor:'#787b86', hollowCandles:false },
+          mono: { upColor:'#d1d4dc', downColor:'#5d606b', wickUpColor:'#d1d4dc', wickDownColor:'#5d606b', borderUpColor:'#d1d4dc', borderDownColor:'#5d606b', background:'#131722', gridColor:'#1e222d', textColor:'#787b86', hollowCandles:false },
+          gold: { upColor:'#e8b64c', downColor:'#f23645', wickUpColor:'#e8b64c', wickDownColor:'#f23645', borderUpColor:'#e8b64c', borderDownColor:'#f23645', background:'#0b0b0d', gridColor:'#232323', textColor:'#9aa3b2', hollowCandles:false },
+          light: { upColor:'#089981', downColor:'#f23645', wickUpColor:'#089981', wickDownColor:'#f23645', borderUpColor:'#089981', borderDownColor:'#f23645', background:'#ffffff', gridColor:'#e0e3eb', textColor:'#5d606b', hollowCandles:false },
+        };
+        Object.assign(cs, presets[b.dataset.csPreset] || {});
+        persistSettings(); syncSettingInputs(); draw(); drawMiniPanes();
+      });
+    });
+  }
+  if (els.csDefaults) els.csDefaults.addEventListener('click', function () {
+    settings.chartSettings = E.sanitizeChartSettings(Object.assign({},
+      E.DEFAULT_CHART_SETTINGS, { watchlist: chartSet().watchlist,
+        alerts: chartSet().alerts, lastSymbol: chartSet().lastSymbol,
+        lastSource: chartSet().lastSource, lastTf: chartSet().lastTf }));
+    persistSettings(); applySettingsToUi(); resetPriceScale();
+  });
+  if (els.csResetScale) els.csResetScale.addEventListener('click', resetPriceScale);
+  if (els.csResetView) els.csResetView.addEventListener('click', resetChartView);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      closeChartSettings();
+      if (els.chartContextMenu) els.chartContextMenu.hidden = true;
+    } else if (e.altKey && (e.key === 's' || e.key === 'S')) {
+      e.preventDefault(); openChartSettings('symbol');
+    }
+  });
+
+  // Double-click: empty chart = settings, drawing = its settings,
+  // price axis = reset auto-scale (TradingView behaviour).
+  canvas.addEventListener('dblclick', function (e) {
+    var pos = evtPos(e);
+    if (geom && pos.x > geom.plotW) { resetPriceScale(); return; }
+    var hit = (state.tool === 'cursor' || state.tool === 'select')
+      ? hitDrawing(pos) : { index: -1 };
+    if (hit.index >= 0) {
+      state.selected = hit.index; renderObjects(); draw();
+      setPanelTab('tools');
+      var h = document.querySelector('#objectsPanel h2');
+      if (h) h.scrollIntoView({ block: 'start' });
+      return;
+    }
+    openChartSettings('symbol');
+  });
+  // Right-click context menu at the clicked price.
+  var ctxPos = null;
+  canvas.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    if (!els.chartContextMenu) return;
+    ctxPos = evtPos(e);
+    var menu = els.chartContextMenu;
+    menu.hidden = false;
+    menu.style.left = Math.min(e.clientX, window.innerWidth - 240) + 'px';
+    menu.style.top = Math.min(e.clientY, window.innerHeight - 320) + 'px';
+  });
+  document.addEventListener('pointerdown', function (e) {
+    if (els.chartContextMenu && !els.chartContextMenu.hidden &&
+        !els.chartContextMenu.contains(e.target)) {
+      els.chartContextMenu.hidden = true;
+    }
+  });
+  if (els.chartContextMenu) els.chartContextMenu.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-ctx]'); if (!btn) return;
+    els.chartContextMenu.hidden = true;
+    var act = btn.dataset.ctx;
+    if (act === 'settings') openChartSettings('symbol');
+    else if (act === 'reset') resetChartView();
+    else if (act === 'snapshot') els.snapshotBtn.click();
+    else if (act === 'fullscreen') els.fullscreenBtn.click();
+    else if ((act === 'alert' || act === 'hline') && geom && ctxPos) {
+      var price = priceAtY(geom, ctxPos.y);
+      if (act === 'alert') {
+        els.alertPrice.value = fmtP(price);
+        setPanelTab('watch');
+        els.alertPrice.focus({ preventScroll: true });
+        toast('Alert price set from chart — tap Add alert to save it.');
+      } else {
+        var idx = Math.round(idxAtX(geom, ctxPos.x));
+        state.drawings.push({ type: 'horizontal',
+          points: [{ time: Math.round(timeOfIdx(idx)), price: price }] });
+        state.selected = state.drawings.length - 1;
+        commitDrawings(); draw();
+      }
+    }
   });
 
   var IND_TEMPLATES = {
@@ -2018,11 +2367,15 @@
   els.sevBtn.addEventListener('click', function () { runSev(null); });
 
   // ---------------------------------------------------------------- replay
+  // TradingView-style bar replay: select start (chart click or date),
+  // play/pause, speed 0.25x-20x, step +/-1 and +/-10, scrub, loop,
+  // restart. Future bars stay hidden (visibleCount caps at replay idx).
   function replayLabel() {
     var c = state.candles[state.replay.idx];
     els.rpLabel.textContent = c
       ? 'Bar ' + (state.replay.idx + 1) + '/' + state.candles.length + ' · ' +
-        fmtTime(c.time, state.tf) + ' ' + tzLabel()
+        fmtTime(c.time, state.tf) + ' ' + tzLabel() + ' · ' +
+        (state.candles.length - 1 - state.replay.idx) + ' bars ahead hidden'
       : '';
     els.rpSlider.value = String(state.replay.idx);
     updateReadout(state.replay.idx);
@@ -2037,42 +2390,86 @@
     draw();
   }
   function stopReplayTimer() {
-    if (state.replay.timer) clearInterval(state.replay.timer);
+    if (state.replay.timer) clearTimeout(state.replay.timer);
     state.replay.timer = null;
     state.replay.playing = false;
     els.rpPlay.textContent = '▶';
+    els.rpPlay.classList.remove('playing');
+  }
+  function playReplay() {
+    if (!state.replay.active) return;
+    if (state.replay.idx >= state.candles.length - 1) {
+      if (els.rpLoop.checked) setReplayIdx(state.replay.startIdx);
+      else { stopReplayTimer(); return; }
+    }
+    state.replay.playing = true;
+    els.rpPlay.textContent = '⏸';
+    els.rpPlay.classList.add('playing');
+    state.replay.timer = setTimeout(function () {
+      setReplayIdx(state.replay.idx + 1);
+      if (state.replay.playing) playReplay();
+    }, parseInt(els.rpSpeed.value, 10) || 500);
   }
   function stopReplay() {
     stopReplayTimer();
     state.replay.active = false;
+    state.replay.selecting = false;
     els.replayBar.hidden = true;
   }
-  els.replayBtn.addEventListener('click', function () {
-    if (!state.replay.active && !requireFeature('replay', 'Replay')) return;
-    if (state.replay.active) { stopReplay(); state.view.end = state.candles.length; draw(); return; }
-    if (state.candles.length < 40) return;
+  function enterReplay(selectStart) {
+    if (!requireFeature('replay', 'Replay')) return false;
+    if (state.candles.length < 40) { toast('Not enough bars loaded for replay.'); return false; }
     state.replay.active = true;
     els.replayBar.hidden = false;
     els.rpSlider.min = '30';
     els.rpSlider.max = String(state.candles.length - 1);
-    setReplayIdx(Math.floor(state.candles.length * 0.7));
+    if (!state.replay.startIdx) {
+      state.replay.startIdx = Math.floor(state.candles.length * 0.7);
+    }
+    setReplayIdx(state.replay.startIdx);
+    if (selectStart) armReplaySelect();
+    return true;
+  }
+  function armReplaySelect() {
+    state.replay.selecting = true;
+    els.rpSelectStart.classList.add('armed');
+    els.rpSelectStart.textContent = '⌖ Click a bar…';
+    toast('Click / tap the bar where replay should start. Esc cancels.');
+  }
+  els.replayBtn.addEventListener('click', function () {
+    if (state.replay.active) { stopReplay(); state.view.end = state.candles.length; draw(); return; }
+    enterReplay(true); // TradingView flow: pick the start bar first
   });
-  els.rpBack.addEventListener('click', function () { setReplayIdx(state.replay.idx - 1); });
-  els.rpFwd.addEventListener('click', function () { setReplayIdx(state.replay.idx + 1); });
+  els.rpSelectStart.addEventListener('click', armReplaySelect);
+  els.rpRestart.addEventListener('click', function () {
+    stopReplayTimer(); setReplayIdx(state.replay.startIdx);
+  });
+  els.rpBack.addEventListener('click', function () { stopReplayTimer(); setReplayIdx(state.replay.idx - 1); });
+  els.rpFwd.addEventListener('click', function () { stopReplayTimer(); setReplayIdx(state.replay.idx + 1); });
+  els.rpBack10.addEventListener('click', function () { stopReplayTimer(); setReplayIdx(state.replay.idx - 10); });
+  els.rpFwd10.addEventListener('click', function () { stopReplayTimer(); setReplayIdx(state.replay.idx + 10); });
   els.rpSlider.addEventListener('input', function () {
+    stopReplayTimer();
     setReplayIdx(parseInt(els.rpSlider.value, 10));
   });
   els.rpPlay.addEventListener('click', function () {
     if (state.replay.playing) { stopReplayTimer(); return; }
-    state.replay.playing = true;
-    els.rpPlay.textContent = '⏸';
-    state.replay.timer = setInterval(function () {
-      if (state.replay.idx >= state.candles.length - 1) { stopReplayTimer(); return; }
-      setReplayIdx(state.replay.idx + 1);
-    }, parseInt(els.rpSpeed.value, 10));
+    playReplay();
   });
   els.rpSpeed.addEventListener('change', function () {
-    if (state.replay.playing) { stopReplayTimer(); els.rpPlay.click(); }
+    if (state.replay.playing) { clearTimeout(state.replay.timer); playReplay(); }
+  });
+  els.rpGoDate.addEventListener('click', function () {
+    if (!els.rpStartDate.value) { toast('Pick a start date/time first.'); return; }
+    var target = Math.floor(new Date(els.rpStartDate.value).getTime() / 1000);
+    var best = 30, bestD = Infinity;
+    state.candles.forEach(function (c, i) {
+      var d = Math.abs(c.time - target);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    stopReplayTimer();
+    state.replay.startIdx = Math.max(30, best);
+    setReplayIdx(state.replay.startIdx);
   });
   els.rpExit.addEventListener('click', function () {
     stopReplay(); state.view.end = state.candles.length; draw();
@@ -2080,6 +2477,18 @@
   els.rpSev.addEventListener('click', function () {
     var c = state.candles[state.replay.idx];
     if (c) runSev(c.time + TF_SEC[state.tf]);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!state.replay.active) return;
+    if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    if (e.key === ' ') { e.preventDefault(); els.rpPlay.click(); }
+    else if (e.key === 'ArrowRight') { stopReplayTimer(); setReplayIdx(state.replay.idx + (e.shiftKey ? 10 : 1)); }
+    else if (e.key === 'ArrowLeft') { stopReplayTimer(); setReplayIdx(state.replay.idx - (e.shiftKey ? 10 : 1)); }
+    else if (e.key === 'Escape' && state.replay.selecting) {
+      state.replay.selecting = false;
+      els.rpSelectStart.classList.remove('armed');
+      els.rpSelectStart.textContent = '⌖ Start';
+    }
   });
 
   // -------------------------------------------------------------- backtest
@@ -2663,12 +3072,54 @@
   els.drawingStyleApply.addEventListener('click', function () {
     var d = state.drawings[state.selected];
     if (!d) { toast('Select a drawing first.'); return; }
-    d.color = els.drawingColor.value;
+    d.color = colorOf(els.drawingColor);
     d.width = Math.max(0.5, Math.min(6, parseFloat(els.drawingWidth.value) || 1.6));
-    d.dashed = els.drawingDashed.checked;
+    d.dashed = els.drawingDashed.checked; d.style = d.dashed ? 'dashed' : 'solid';
     commitDrawings(); draw();
   });
 
+  // Floating toolbar actions (click/tap a drawing on the chart)
+  if (els.drawingToolbar) {
+    els.drawingToolbar.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    els.dtColor.addEventListener('input', function () {
+      var d = selectedDrawing(); if (!d) return;
+      d.color = colorOf(els.dtColor); commitDrawings(); draw();
+    });
+    els.dtWidth.addEventListener('change', function () {
+      var d = selectedDrawing(); if (!d) return;
+      d.width = parseFloat(els.dtWidth.value) || 1.6; commitDrawings(); draw();
+    });
+    els.dtStyle.addEventListener('change', function () {
+      var d = selectedDrawing(); if (!d) return;
+      d.style = els.dtStyle.value; d.dashed = d.style === 'dashed';
+      commitDrawings(); draw();
+    });
+    els.dtClone.addEventListener('click', cloneSelectedDrawing);
+    els.dtLock.addEventListener('click', function () {
+      var d = selectedDrawing(); if (!d) return;
+      d.locked = !d.locked; commitDrawings(); draw();
+    });
+    els.dtHide.addEventListener('click', function () {
+      var d = selectedDrawing(); if (!d) return;
+      d.hidden = true; state.selected = -1; commitDrawings(); draw();
+      toast('Drawing hidden — show it again from Tools → Drawing objects.');
+    });
+    els.dtDelete.addEventListener('click', deleteSelected);
+    els.dtClose.addEventListener('click', function () {
+      state.selected = -1; renderObjects(); draw();
+    });
+    els.dtSettings.addEventListener('click', function () {
+      var d = selectedDrawing(); if (!d) return;
+      if (d.type === 'text') {
+        var text = window.prompt('Note text:', d.text || '');
+        if (text != null) { d.text = text.slice(0, 80); commitDrawings(); draw(); }
+        return;
+      }
+      setPanelTab('tools');
+      var panel = document.getElementById('objectsPanel');
+      if (panel) panel.scrollIntoView({ block: 'start' });
+    });
+  }
   function setPanelTab(name) {
     document.querySelectorAll('[data-panel-tab]').forEach(function (b) {
       b.classList.toggle('active', b.dataset.panelTab === name);
@@ -3187,6 +3638,7 @@
     els.tfGroup.appendChild(b);
   });
   els.chainSelect.addEventListener('change', function () { state.chainsCache = {}; });
+  setInterval(function () { if (chartSet().countdown) draw(); }, 1000);
   window.addEventListener('resize', function () { draw(); drawMiniPanes(); });
   if (window.ResizeObserver && canvas.parentElement) {
     new ResizeObserver(function () { draw(); }).observe(canvas.parentElement);
