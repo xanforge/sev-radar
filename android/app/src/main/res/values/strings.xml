@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_chart">Chart</string>
+    <string name="sc_chart_long">Open SEV chart</string>
+    <string name="sc_dashboard">Dashboard</string>
+    <string name="sc_dashboard_long">Open dashboard</string>
+    <string name="sc_proof">Proof</string>
+    <string name="sc_proof_long">Public proof group</string>
+</resources>

@@ -17,3 +17,5 @@ android/app/build/
 android/build/
 *.apk
 *.aab
+*.keystore
+android/build-manual/

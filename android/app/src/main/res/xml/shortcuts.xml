@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="chart" android:enabled="true"
+        android:shortcutShortLabel="@string/sc_chart" android:shortcutLongLabel="@string/sc_chart_long">
+        <intent android:action="android.intent.action.VIEW" android:data="sevradar://chart"
+            android:targetPackage="com.xanforge.sevradar" android:targetClass="com.xanforge.sevradar.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="dashboard" android:enabled="true"
+        android:shortcutShortLabel="@string/sc_dashboard" android:shortcutLongLabel="@string/sc_dashboard_long">
+        <intent android:action="android.intent.action.VIEW" android:data="sevradar://dashboard"
+            android:targetPackage="com.xanforge.sevradar" android:targetClass="com.xanforge.sevradar.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="proof" android:enabled="true"
+        android:shortcutShortLabel="@string/sc_proof" android:shortcutLongLabel="@string/sc_proof_long">
+        <intent android:action="android.intent.action.VIEW" android:data="sevradar://proof"
+            android:targetPackage="com.xanforge.sevradar" android:targetClass="com.xanforge.sevradar.MainActivity" />
+    </shortcut>
+</shortcuts>
