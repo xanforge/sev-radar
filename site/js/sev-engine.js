@@ -616,7 +616,7 @@
     timezone: 'UTC', scale: 'linear',
     sessions: false, msnr: false, sevOverlay: false,
     providerFilter: 'all', chartType: 'candles', compareSymbol: '', compareSource: '',
-    magnet: true, syncCrosshair: true, layout: 1,
+    magnet: true, syncCrosshair: true, stayInDrawing: false, layout: 1,
     cleanDefaultsVersion: 1,
     sessionColors: { asia: '#5aa7ff', london: '#e8b64c', ny: '#b78bff' },
     sessionOpacity: 0.07,
@@ -705,10 +705,11 @@
     c.crosshairStyle = ['solid','dashed','dotted'].indexOf(c.crosshairStyle) >= 0 ? c.crosshairStyle : 'dashed';
     c.axisFontSize = clampNum(c.axisFontSize, 9, 18, d.axisFontSize);
     c.sessions = !!c.sessions; c.msnr = !!c.msnr;
+    c.stayInDrawing = !!c.stayInDrawing;
     c.sevOverlay = !!c.sevOverlay; c.magnet = !!c.magnet;
     c.syncCrosshair = !!c.syncCrosshair;
     c.layout = [1, 2, 4].indexOf(c.layout) >= 0 ? c.layout : 1;
-    c.providerFilter = ['all','deriv','binance','coinbase','kraken','okx','kucoin','gate','mexc','bitstamp','bybit'].indexOf(c.providerFilter) >= 0 ? c.providerFilter : 'all';
+    c.providerFilter = ['all','deriv','binance','coinbase','kraken','okx','kucoin','gate','mexc','bitstamp','bybit','stooq','oanda','saxo','forexcom','pepperstone'].indexOf(c.providerFilter) >= 0 ? c.providerFilter : 'all';
     c.chartType = ['candles','heikin','bars','line','area'].indexOf(c.chartType) >= 0 ? c.chartType : 'candles';
     c.compareSymbol = typeof c.compareSymbol === 'string' ? c.compareSymbol.slice(0, 40) : '';
     c.compareSource = typeof c.compareSource === 'string' ? c.compareSource.slice(0, 30) : '';

@@ -26,25 +26,102 @@
   }
   var PROVIDER_LABELS = { deriv: 'Deriv', binance: 'Binance',
     coinbase: 'Coinbase', kraken: 'Kraken', okx: 'OKX', kucoin: 'KuCoin',
-    gate: 'Gate.io', mexc: 'MEXC', bitstamp: 'Bitstamp', bybit: 'Bybit' };
+    gate: 'Gate.io', mexc: 'MEXC', bitstamp: 'Bitstamp', bybit: 'Bybit',
+    stooq: 'Stooq', oanda: 'OANDA', saxo: 'Saxo',
+    forexcom: 'FOREX.com', pepperstone: 'Pepperstone (cTrader)' };
+  // Whole-range forex/metals/indices/commodities per provider. Deriv and
+  // Stooq are public feeds; OANDA/Saxo/FOREX.com/Pepperstone need the
+  // account holder's API credentials configured server-side (the API
+  // returns an honest setup_required until then — never fake candles).
+  var FX_PAIRS = ['EURUSD','GBPUSD','USDJPY','AUDUSD','USDCAD','USDCHF',
+    'NZDUSD','EURGBP','EURJPY','GBPJPY','EURAUD','EURCAD','EURCHF',
+    'EURNZD','GBPAUD','GBPCAD','GBPCHF','GBPNZD','AUDJPY','AUDCAD',
+    'AUDCHF','AUDNZD','NZDJPY','USDMXN','USDPLN','USDZAR','USDTRY',
+    'USDSGD','USDHKD','USDNOK','USDSEK','USDDKK','EURSEK','EURNOK',
+    'GBPSEK','AUDSGD','CADJPY','CHFJPY','EURPLN','EURHUF','USDHUF',
+    'USDCZK','EURCZK','USDILS','USDTHB','USDKRW','USDINR','USDCNH'];
+  function fxLabel(pair) { return pair.slice(0, 3) + '/' + pair.slice(3); }
+  function fxGroup(label, source, fmt, pairs) {
+    return [label, source, (pairs || FX_PAIRS).map(function (pair) {
+      return [fmt(pair), fxLabel(pair)];
+    })];
+  }
+  var DERIV_FX = FX_PAIRS.slice(0, 25);
   var MARKETS = [
     ['Synthetics (Deriv)', 'deriv', [
       ['R_100', 'Volatility 100'], ['R_75', 'Volatility 75'],
       ['R_50', 'Volatility 50'], ['R_25', 'Volatility 25'], ['R_10', 'Volatility 10'],
       ['1HZ100V', 'Volatility 100 (1s)'], ['1HZ75V', 'Volatility 75 (1s)'],
-      ['1HZ50V', 'Volatility 50 (1s)'],
+      ['1HZ50V', 'Volatility 50 (1s)'], ['1HZ25V', 'Volatility 25 (1s)'],
+      ['1HZ10V', 'Volatility 10 (1s)'],
       ['BOOM500', 'Boom 500'], ['BOOM1000', 'Boom 1000'],
       ['CRASH500', 'Crash 500'], ['CRASH1000', 'Crash 1000'],
       ['stpRNG', 'Step Index']]],
-    ['Forex (Deriv)', 'deriv', [
-      ['frxEURUSD', 'EUR/USD'], ['frxGBPUSD', 'GBP/USD'], ['frxUSDJPY', 'USD/JPY'],
-      ['frxAUDUSD', 'AUD/USD'], ['frxUSDCAD', 'USD/CAD'], ['frxUSDCHF', 'USD/CHF']]],
+    fxGroup('Forex (Deriv)', 'deriv', function (x) { return 'frx' + x; }, DERIV_FX),
+    ['Metals (Deriv)', 'deriv', [
+      ['frxXAUUSD', 'XAU/USD Gold'], ['frxXAGUSD', 'XAG/USD Silver'],
+      ['frxXPTUSD', 'XPT/USD Platinum'], ['frxXPDUSD', 'XPD/USD Palladium']]],
     ['Indices (Deriv)', 'deriv', [
       ['OTC_GDAXI', 'GER40 (DAX)'], ['OTC_NDX', 'US Tech 100 (NDX)'],
       ['OTC_DJI', 'US Wall Street 30 (DJI)'], ['OTC_SPC', 'US 500 (SPC)'],
-      ['OTC_FTSE', 'UK 100 (FTSE)'], ['OTC_N225', 'Japan 225 (N225)']]],
-    ['Metals (Deriv)', 'deriv', [
-      ['frxXAUUSD', 'XAU/USD Gold'], ['frxXAGUSD', 'XAG/USD Silver']]],
+      ['OTC_FTSE', 'UK 100 (FTSE)'], ['OTC_N225', 'Japan 225 (N225)'],
+      ['OTC_AEX', 'Netherlands 25 (AEX)'], ['OTC_AS51', 'Australia 200'],
+      ['OTC_FCHI', 'France 40 (CAC)'], ['OTC_HSI', 'Hong Kong 50'],
+      ['OTC_SSMI', 'Swiss 20 (SMI)'], ['OTC_SX5E', 'Euro 50']]],
+    fxGroup('Forex (Stooq · delayed)', 'stooq',
+      function (x) { return x.toLowerCase(); }, DERIV_FX),
+    ['Metals & commodities (Stooq)', 'stooq', [
+      ['xauusd', 'XAU/USD Gold'], ['xagusd', 'XAG/USD Silver'],
+      ['gc.f', 'Gold futures'], ['si.f', 'Silver futures'],
+      ['cl.f', 'WTI Crude futures'], ['br.f', 'Brent futures'],
+      ['ng.f', 'Natural Gas futures'], ['hg.f', 'Copper futures'],
+      ['zc.f', 'Corn futures'], ['zw.f', 'Wheat futures'],
+      ['zs.f', 'Soybean futures']]],
+    ['Indices (Stooq)', 'stooq', [
+      ['^spx', 'US 500 (SPX)'], ['^ndq', 'US Tech 100 (NDQ)'],
+      ['^dji', 'US Wall Street 30 (DJI)'], ['^dax', 'GER40 (DAX)'],
+      ['^ftse', 'UK 100 (FTSE)'], ['^nkx', 'Japan 225 (NKX)'],
+      ['^hsi', 'Hong Kong 50'], ['^aex', 'Netherlands 25'],
+      ['^cac', 'France 40'], ['^smi', 'Swiss 20']]],
+    fxGroup('Forex (OANDA · API key)', 'oanda',
+      function (x) { return x.slice(0, 3) + '_' + x.slice(3); }),
+    ['Metals & commodities (OANDA)', 'oanda', [
+      ['XAU_USD', 'XAU/USD Gold'], ['XAG_USD', 'XAG/USD Silver'],
+      ['XPT_USD', 'XPT/USD Platinum'], ['XPD_USD', 'XPD/USD Palladium'],
+      ['WTICO_USD', 'WTI Crude'], ['BCO_USD', 'Brent Crude'],
+      ['NATGAS_USD', 'Natural Gas'], ['XCU_USD', 'Copper'],
+      ['CORN_USD', 'Corn'], ['WHEAT_USD', 'Wheat'],
+      ['SOYBN_USD', 'Soybean'], ['SUGAR_USD', 'Sugar']]],
+    ['Indices (OANDA)', 'oanda', [
+      ['SPX500_USD', 'US 500'], ['NAS100_USD', 'US Tech 100'],
+      ['US30_USD', 'US Wall Street 30'], ['DE30_EUR', 'GER40 (DAX)'],
+      ['UK100_GBP', 'UK 100'], ['JP225_USD', 'Japan 225'],
+      ['EU50_EUR', 'Euro 50'], ['FR40_EUR', 'France 40'],
+      ['AU200_AUD', 'Australia 200'], ['HK33_HKD', 'Hong Kong 33']]],
+    fxGroup('Forex (Saxo · API key)', 'saxo', function (x) { return x; }),
+    ['Metals & indices (Saxo)', 'saxo', [
+      ['XAUUSD', 'XAU/USD Gold'], ['XAGUSD', 'XAG/USD Silver'],
+      ['US500', 'US 500'], ['USTECH100', 'US Tech 100'],
+      ['US30', 'US Wall Street 30'], ['GER40', 'GER40 (DAX)'],
+      ['UK100', 'UK 100'], ['JP225', 'Japan 225']]],
+    fxGroup('Forex (FOREX.com · API key)', 'forexcom',
+      function (x) { return fxLabel(x); }),
+    ['Metals & indices (FOREX.com)', 'forexcom', [
+      ['XAU/USD', 'XAU/USD Gold'], ['XAG/USD', 'XAG/USD Silver'],
+      ['SPX500', 'US 500'], ['NAS100', 'US Tech 100'],
+      ['US30', 'US Wall Street 30'], ['GER40', 'GER40 (DAX)'],
+      ['UK100', 'UK 100'], ['JP225', 'Japan 225'],
+      ['WTI', 'WTI Crude'], ['BRENT', 'Brent Crude']]],
+    fxGroup('Forex (Pepperstone cTrader · API key)', 'pepperstone',
+      function (x) { return x; }),
+    ['Metals & indices (Pepperstone)', 'pepperstone', [
+      ['XAUUSD', 'XAU/USD Gold'], ['XAGUSD', 'XAG/USD Silver'],
+      ['XPTUSD', 'XPT/USD Platinum'], ['XPDUSD', 'XPD/USD Palladium'],
+      ['US500', 'US 500'], ['USTEC', 'US Tech 100'],
+      ['US30', 'US Wall Street 30'], ['GER40', 'GER40 (DAX)'],
+      ['UK100', 'UK 100'], ['JP225', 'Japan 225'],
+      ['USOIL', 'WTI Crude'], ['UKOIL', 'Brent Crude'],
+      ['NATGAS', 'Natural Gas'], ['COPPER', 'Copper']]],
     cryptoGroup('Crypto (Binance · USDT)', 'binance', 'USDT'),
     cryptoGroup('Crypto (Coinbase · USD)', 'coinbase', 'USD'),
     cryptoGroup('Crypto (Kraken · USD)', 'kraken', 'USD'),
@@ -55,6 +132,29 @@
     cryptoGroup('Crypto (Bitstamp · USD)', 'bitstamp', 'USD'),
     cryptoGroup('Crypto (Bybit · USDT)', 'bybit', 'USDT'),
   ];
+  // Canonical assets for provider compare across broker + crypto feeds.
+  var COMPARE_ASSETS = {
+    EURUSD: { deriv: 'frxEURUSD', stooq: 'eurusd', oanda: 'EUR_USD',
+      saxo: 'EURUSD', forexcom: 'EUR/USD', pepperstone: 'EURUSD' },
+    GBPUSD: { deriv: 'frxGBPUSD', stooq: 'gbpusd', oanda: 'GBP_USD',
+      saxo: 'GBPUSD', forexcom: 'GBP/USD', pepperstone: 'GBPUSD' },
+    USDJPY: { deriv: 'frxUSDJPY', stooq: 'usdjpy', oanda: 'USD_JPY',
+      saxo: 'USDJPY', forexcom: 'USD/JPY', pepperstone: 'USDJPY' },
+    XAUUSD: { deriv: 'frxXAUUSD', stooq: 'xauusd', oanda: 'XAU_USD',
+      saxo: 'XAUUSD', forexcom: 'XAU/USD', pepperstone: 'XAUUSD' },
+    XAGUSD: { deriv: 'frxXAGUSD', stooq: 'xagusd', oanda: 'XAG_USD',
+      saxo: 'XAGUSD', forexcom: 'XAG/USD', pepperstone: 'XAGUSD' },
+    SPX500: { deriv: 'OTC_SPC', stooq: '^spx', oanda: 'SPX500_USD',
+      saxo: 'US500', forexcom: 'SPX500', pepperstone: 'US500' },
+    NAS100: { deriv: 'OTC_NDX', stooq: '^ndq', oanda: 'NAS100_USD',
+      saxo: 'USTECH100', forexcom: 'NAS100', pepperstone: 'USTEC' },
+    US30: { deriv: 'OTC_DJI', stooq: '^dji', oanda: 'US30_USD',
+      saxo: 'US30', forexcom: 'US30', pepperstone: 'US30' },
+    GER40: { deriv: 'OTC_GDAXI', stooq: '^dax', oanda: 'DE30_EUR',
+      saxo: 'GER40', forexcom: 'GER40', pepperstone: 'GER40' },
+    UK100: { deriv: 'OTC_FTSE', stooq: '^ftse', oanda: 'UK100_GBP',
+      saxo: 'UK100', forexcom: 'UK100', pepperstone: 'UK100' },
+  };
   var TFS = ['M1','M3','M5','M15','M30','H1','H2','H4','H6','H12','D1','W1'];
   var TF_SEC = { M1:60, M3:180, M5:300, M15:900, M30:1800, H1:3600, H2:7200, H4:14400, H6:21600, H12:43200, D1:86400, W1:604800 };
   var COLORS = {
@@ -92,7 +192,7 @@
    'btRun', 'btStatus', 'btResults', 'btTrades', 'equityCanvas', 'btExport',
    'btCsv', 'btJson', 'btMinRR', 'btGrades', 'btFees', 'btSlippage',
    'btSpread', 'btExpiry', 'btBars', 'msnrToggle', 'sevOverlayToggle', 'syncBadge',
-   'sessionsToggle', 'magnetToggle', 'layoutSelect', 'syncCrossToggle',
+   'sessionsToggle', 'magnetToggle', 'layoutSelect', 'syncCrossToggle', 'stayDrawingToggle', 'stayDrawingBtn',
    'refreshBtn', 'paneGrid', 'undoBtn', 'redoBtn', 'deleteDrawing',
    'watchlist', 'wlSource', 'wlSymbol', 'wlAdd', 'wlAddCurrent', 'wlRefresh',
    'alertPrice', 'alertAdd', 'alertFromDrawing', 'alertList', 'alertSound',
@@ -109,7 +209,7 @@
    'paperTarget','paperUnits','riskCalc','paperLong','paperShort',
    'paperResults','journalNote','journalAdd','journalExport','journalList',
    'symbolSearch','symbolList','indicatorsBtn','alertBtn','objectList','drawingColor','drawingWidth','drawingDashed',
-   'drawingStyleApply','csvExport','btSweep','btSweepResults','drawingToolbar','drawingToolbarName','dtColor','dtWidth','dtStyle','dtClone','dtLock','dtHide','dtSettings','dtDelete','dtClose','chartSettingsBtn','chartSettingsModal','chartSettingsModalBody','csSessionsToggle','csDefaults','csResetScale','csResetView','chartContextMenu'].forEach(function (id) {
+   'drawingStyleApply','csvExport','btSweep','btSweepResults','drawingToolbar','drawingToolbarName','dtColor','dtWidth','dtStyle','dtAngle','dtRotateL','dtRotateR','dtClone','dtLock','dtHide','dtSettings','dtDelete','dtClose','chartSettingsBtn','chartSettingsModal','chartSettingsModalBody','csSessionsToggle','csDefaults','csResetScale','csResetView','chartContextMenu'].forEach(function (id) {
     els[id] = document.getElementById(id);
   });
 
@@ -180,7 +280,7 @@
         !hasFeature('advancedIndicators');
     });
     els.providerFilter.querySelectorAll('option').forEach(function (o) {
-      o.disabled = !['all','deriv','binance'].includes(o.value) &&
+      o.disabled = !['all','deriv','binance','stooq'].includes(o.value) &&
         !hasFeature('allProviders');
     });
     document.querySelectorAll('#tfGroup button').forEach(function (b) {
@@ -503,6 +603,7 @@
     setColor(els.dtColor, color);
     if (els.dtWidth) els.dtWidth.value = String(d.width || 1.6);
     if (els.dtStyle) els.dtStyle.value = d.style || (d.dashed ? 'dashed' : 'solid');
+    if (els.dtAngle && document.activeElement !== els.dtAngle) els.dtAngle.value = normAngle(d.rotation || 0);
   }
   function updateDrawingToolbar() {
     var bar = els.drawingToolbar, d = selectedDrawing();
@@ -1005,9 +1106,17 @@
     }
     all.forEach(function (d, di) {
       if (d.hidden && !d.preview) return;
-      var pts = d.points.map(function (p) {
+      var rawPts = d.points.map(function (p) {
         return { x: xOf(g, idxOfTime(p.time)), y: yOf(g, p.price), price: p.price };
       });
+      var centerPx = rawPts.length ? {
+        x: rawPts.reduce(function (a, p) { return a + p.x; }, 0) / rawPts.length,
+        y: rawPts.reduce(function (a, p) { return a + p.y; }, 0) / rawPts.length,
+      } : { x: 0, y: 0 };
+      var rotDeg = d.preview ? 0 : (d.rotation || 0);
+      var pts = rotDeg ? rawPts.map(function (pt) {
+        return rotatePx(pt, centerPx, rotDeg);
+      }) : rawPts;
       var isSel = di === state.selected && !d.preview;
       var dPaint = paint(d.color || COLORS.blue,
         Math.min.apply(null, pts.map(function (p) { return p.x; }).concat([0])),
@@ -1018,25 +1127,32 @@
       ctx.fillStyle = isSel ? COLORS.gold : dPaint;
       ctx.lineWidth = (d.width || chartSet().lineWidth) + (isSel ? 0.8 : 0);
       ctx.setLineDash(d.style === 'dotted' ? [1.5, 4] : (d.dashed || d.style === 'dashed') ? [6, 4] : []);
-      if (d.type === 'vertical' && pts[0]) {
-        ctx.beginPath(); ctx.moveTo(pts[0].x, 0); ctx.lineTo(pts[0].x, g.mainH); ctx.stroke();
-      } else if (d.type === 'hray' && pts[0]) {
-        ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(g.plotW, pts[0].y); ctx.stroke();
-        ctx.font = '11px system-ui'; ctx.fillText(fmtP(pts[0].price), g.plotW + 4, pts[0].y + 3);
-      } else if (d.type === 'horizontal' && pts[0]) {
-        ctx.beginPath(); ctx.moveTo(0, pts[0].y); ctx.lineTo(g.plotW, pts[0].y); ctx.stroke();
-        ctx.font = '11px system-ui';
-        ctx.fillText(fmtP(pts[0].price), g.plotW + 4, pts[0].y + 3);
+      if ((d.type === 'vertical' || d.type === 'horizontal' || d.type === 'hray') && pts[0]) {
+        var lineAng = (rotDeg + (d.type === 'vertical' ? 90 : 0)) * Math.PI / 180;
+        var ux = Math.cos(lineAng), uy = Math.sin(lineAng);
+        var span = Math.max(g.plotW, g.mainH);
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x - (d.type === 'hray' ? 0 : ux * span),
+          pts[0].y - (d.type === 'hray' ? 0 : uy * span));
+        ctx.lineTo(pts[0].x + ux * span, pts[0].y + uy * span); ctx.stroke();
+        if (d.type !== 'vertical') {
+          ctx.font = '11px system-ui';
+          ctx.fillText(fmtP(pts[0].price), g.plotW + 4, pts[0].y + 3);
+        }
       } else if (d.type === 'text' && pts[0]) {
+        ctx.save(); ctx.translate(pts[0].x, pts[0].y);
+        ctx.rotate(rotDeg * Math.PI / 180);
         ctx.font = '13px system-ui';
-        ctx.fillText(d.text || '', pts[0].x + 4, pts[0].y - 4);
+        ctx.fillText(d.text || '', 4, -4);
+        ctx.restore();
         ctx.beginPath(); ctx.arc(pts[0].x, pts[0].y, 3, 0, 7); ctx.fill();
       } else if (pts.length >= 2) {
         if (d.type === 'ellipse') {
           ctx.beginPath();
-          ctx.ellipse((pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2,
-            Math.abs(pts[1].x - pts[0].x) / 2, Math.abs(pts[1].y - pts[0].y) / 2,
-            0, 0, Math.PI * 2);
+          ctx.ellipse(centerPx.x, centerPx.y,
+            Math.abs(rawPts[1].x - rawPts[0].x) / 2,
+            Math.abs(rawPts[1].y - rawPts[0].y) / 2,
+            rotDeg * Math.PI / 180, 0, Math.PI * 2);
           ctx.fillStyle = hexA(d.color || COLORS.blue, 0.10); ctx.fill(); ctx.stroke();
         } else if (d.type === 'arrow') {
           ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y); ctx.stroke();
@@ -1088,11 +1204,16 @@
               (risk ? (reward / risk).toFixed(2) : '—'), x0 + 4, yOf(g, entry) + 14);
           }
         } else if (d.type === 'rect') {
+          var corners = [
+            { x: rawPts[0].x, y: rawPts[0].y }, { x: rawPts[1].x, y: rawPts[0].y },
+            { x: rawPts[1].x, y: rawPts[1].y }, { x: rawPts[0].x, y: rawPts[1].y },
+          ].map(function (pt) { return rotatePx(pt, centerPx, rotDeg); });
           ctx.fillStyle = 'rgba(90,167,255,.12)';
-          ctx.fillRect(Math.min(pts[0].x, pts[1].x), Math.min(pts[0].y, pts[1].y),
-            Math.abs(pts[1].x - pts[0].x), Math.abs(pts[1].y - pts[0].y));
-          ctx.strokeRect(Math.min(pts[0].x, pts[1].x), Math.min(pts[0].y, pts[1].y),
-            Math.abs(pts[1].x - pts[0].x), Math.abs(pts[1].y - pts[0].y));
+          ctx.beginPath();
+          corners.forEach(function (pt, i) {
+            if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+          });
+          ctx.closePath(); ctx.fill(); ctx.stroke();
         } else if (d.type === 'fib') {
           var hi = Math.max(pts[0].price, pts[1].price);
           var lo = Math.min(pts[0].price, pts[1].price);
@@ -1125,6 +1246,18 @@
         ctx.beginPath();
         ctx.arc(p.x, p.y, isSel ? 5 : 3, 0, 7); ctx.fill();
       });
+      if (isSel && !d.locked) {
+        var handle = rotatePx({ x: centerPx.x, y: centerPx.y - 42 }, centerPx, rotDeg);
+        ctx.strokeStyle = COLORS.gold; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(centerPx.x, centerPx.y);
+        ctx.lineTo(handle.x, handle.y); ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(handle.x, handle.y, 9, 0, 7);
+        ctx.fillStyle = '#1e222d'; ctx.fill(); ctx.stroke();
+        ctx.fillStyle = COLORS.gold; ctx.font = '11px system-ui';
+        ctx.textAlign = 'center'; ctx.fillText('⟳', handle.x, handle.y + 4);
+        ctx.textAlign = 'left';
+        if (rotDeg) ctx.fillText(normAngle(rotDeg) + '°', handle.x + 12, handle.y + 4);
+      }
     });
   }
 
@@ -1554,10 +1687,36 @@
     var t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
     return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
   }
-  function drawingPointsPx(d) {
-    return d.points.map(function (p) {
+  function normAngle(deg) {
+    var a = ((Number(deg) || 0) + 540) % 360 - 180;
+    return Math.round(a * 10) / 10;
+  }
+  function rotatePx(pt, center, deg) {
+    var rad = (Number(deg) || 0) * Math.PI / 180;
+    var dx = pt.x - center.x, dy = pt.y - center.y;
+    return { x: center.x + dx * Math.cos(rad) - dy * Math.sin(rad),
+      y: center.y + dx * Math.sin(rad) + dy * Math.cos(rad),
+      price: pt.price };
+  }
+  function drawingCenterPx(d) {
+    var raw = d.points.map(function (p) {
       return { x: xOf(geom, idxOfTime(p.time)), y: yOf(geom, p.price) };
     });
+    if (!raw.length) return { x: 0, y: 0 };
+    return { x: raw.reduce(function (a, p) { return a + p.x; }, 0) / raw.length,
+      y: raw.reduce(function (a, p) { return a + p.y; }, 0) / raw.length };
+  }
+  function drawingPointsPx(d) {
+    var raw = d.points.map(function (p) {
+      return { x: xOf(geom, idxOfTime(p.time)), y: yOf(geom, p.price) };
+    });
+    if (!d.rotation) return raw;
+    var center = drawingCenterPx(d);
+    return raw.map(function (pt) { return rotatePx(pt, center, d.rotation); });
+  }
+  function rotateHandlePx(d) {
+    var center = drawingCenterPx(d);
+    return rotatePx({ x: center.x, y: center.y - 42 }, center, d.rotation || 0);
   }
   function hitDrawing(pos) {
     if (!geom) return { index: -1, point: -1 };
@@ -1570,8 +1729,13 @@
         if (pd < 10 && pd < bestD) { bestD = pd; best = di; bestPoint = pi; }
       });
       var dist;
-      if (d.type === 'horizontal' || d.type === 'hray') dist = Math.abs(pos.y - pts[0].y);
-      else if (d.type === 'vertical') dist = Math.abs(pos.x - pts[0].x);
+      if (d.type === 'horizontal' || d.type === 'hray' || d.type === 'vertical') {
+        var ang = ((d.rotation || 0) + (d.type === 'vertical' ? 90 : 0)) * Math.PI / 180;
+        var span2 = 2000;
+        dist = distToSegment(pos,
+          { x: pts[0].x - Math.cos(ang) * span2, y: pts[0].y - Math.sin(ang) * span2 },
+          { x: pts[0].x + Math.cos(ang) * span2, y: pts[0].y + Math.sin(ang) * span2 });
+      }
       else if (d.type === 'rect' && pts.length >= 2) {
         var inX = pos.x >= Math.min(pts[0].x, pts[1].x) &&
                   pos.x <= Math.max(pts[0].x, pts[1].x);
@@ -1608,6 +1772,21 @@
     }
     return { time: Math.round(timeOfIdx(idxF)), price: price, index: idx };
   }
+  function setTool(tool) {
+    state.tool = tool;
+    state.pendingPoint = null;
+    els.drawTools.querySelectorAll('[data-tool]').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.tool === tool);
+    });
+    canvas.style.cursor = tool === 'cursor' ? 'crosshair' : '';
+    draw();
+  }
+  // TradingView behaviour: finishing a drawing returns to the crosshair
+  // cursor, unless "Stay in drawing" is pinned on.
+  function finishDrawing() {
+    if (!chartSet().stayInDrawing) setTool('cursor');
+    else draw();
+  }
   function placePoint(pos) {
     if (!geom || pos.y > geom.mainH) return;
     var point = snappedPoint(pos);
@@ -1619,12 +1798,12 @@
       if (avwapBox) avwapBox.checked = true;
       els.avwapNote.textContent = '(anchor ' + fmtTime(point.time, state.tf) + ')';
       state.indCache = null;
-      draw();
+      finishDrawing();
       return;
     }
     if (state.tool === 'measure') {
       if (!state.measure || state.measure.b) state.measure = { a: point, b: null };
-      else state.measure.b = point;
+      else { state.measure.b = point; finishDrawing(); return; }
       draw();
       return;
     }
@@ -1647,7 +1826,7 @@
       state.selected = state.drawings.length - 1;
     }
     commitDrawings();
-    draw();
+    finishDrawing();
   }
 
   canvas.addEventListener('pointerdown', function (e) {
@@ -1676,7 +1855,19 @@
       drag = { axisScale: true, y: pos.y, factor: state.priceScaleFactor || 1 };
       return;
     }
-    if (state.tool === 'eraser') { eraseAt(pos); return; }
+    var selD = selectedDrawing();
+    if (selD && !selD.locked && geom &&
+        (state.tool === 'cursor' || state.tool === 'select')) {
+      var handlePx = rotateHandlePx(selD);
+      if (Math.hypot(pos.x - handlePx.x, pos.y - handlePx.y) < 16) {
+        var cPx = drawingCenterPx(selD);
+        drag = { rotateDrawing: state.selected, center: cPx,
+          startAng: Math.atan2(pos.y - cPx.y, pos.x - cPx.x),
+          origRotation: selD.rotation || 0, moved: false };
+        return;
+      }
+    }
+    if (state.tool === 'eraser') { eraseAt(pos); finishDrawing(); return; }
     if (state.tool === 'cursor' || state.tool === 'select') {
       var hit = hitDrawing(pos);
       if (hit.index >= 0) {
@@ -1712,6 +1903,17 @@
       state.priceScaleFactor = Math.max(0.15, Math.min(6,
         drag.factor * Math.exp((pos.y - drag.y) / 180)));
       draw();
+    } else if (drag && drag.rotateDrawing != null) {
+      var rd = state.drawings[drag.rotateDrawing];
+      if (rd) {
+        var delta = (Math.atan2(pos.y - drag.center.y, pos.x - drag.center.x) -
+          drag.startAng) * 180 / Math.PI;
+        var next = normAngle(drag.origRotation + delta);
+        next = e.shiftKey ? Math.round(next / 15) * 15 : Math.round(next);
+        rd.rotation = normAngle(next);
+        drag.moved = true;
+        if (els.dtAngle) els.dtAngle.value = rd.rotation;
+      }
     } else if (drag && drag.moveDrawing != null && geom) {
       var d = state.drawings[drag.moveDrawing];
       if (d) {
@@ -1768,7 +1970,7 @@
     tapStart = null;
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinchDist = 0;
-    if (drag && drag.moveDrawing != null && drag.moved) commitDrawings();
+    if (drag && (drag.moveDrawing != null || drag.rotateDrawing != null) && drag.moved) commitDrawings();
     drag = null;
   }
   canvas.addEventListener('pointerup', endPointer);
@@ -1795,12 +1997,28 @@
   els.drawTools.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-tool]');
     if (!btn) return;
-    state.tool = btn.dataset.tool;
-    state.pendingPoint = null;
-    els.drawTools.querySelectorAll('[data-tool]').forEach(function (b) {
-      b.classList.toggle('active', b === btn);
-    });
-    draw();
+    setTool(btn.dataset.tool);
+  });
+  function syncStayDrawingUi() {
+    var on = !!chartSet().stayInDrawing;
+    if (els.stayDrawingToggle) els.stayDrawingToggle.checked = on;
+    if (els.stayDrawingBtn) {
+      els.stayDrawingBtn.classList.toggle('active', on);
+      els.stayDrawingBtn.setAttribute('aria-pressed', String(on));
+    }
+  }
+  function setStayDrawing(on) {
+    chartSet().stayInDrawing = !!on;
+    syncStayDrawingUi();
+    persistSettings();
+    toast(on ? 'Stay in drawing <b>on</b> — tool stays active.'
+      : 'Stay in drawing <b>off</b> — auto-return to crosshair.');
+  }
+  if (els.stayDrawingBtn) els.stayDrawingBtn.addEventListener('click', function () {
+    setStayDrawing(!chartSet().stayInDrawing);
+  });
+  if (els.stayDrawingToggle) els.stayDrawingToggle.addEventListener('change', function () {
+    setStayDrawing(els.stayDrawingToggle.checked);
   });
   els.clearDrawings.addEventListener('click', function () {
     state.drawings = []; state.pendingPoint = null; state.selected = -1;
@@ -1895,6 +2113,8 @@
       if (v != null) el.value = v;
     });
     els.magnetToggle.checked = cs.magnet;
+    if (els.stayDrawingToggle) els.stayDrawingToggle.checked = !!cs.stayInDrawing;
+    if (els.stayDrawingBtn) { els.stayDrawingBtn.classList.toggle('active', !!cs.stayInDrawing); els.stayDrawingBtn.setAttribute('aria-pressed', String(!!cs.stayInDrawing)); }
     els.syncCrossToggle.checked = cs.syncCrosshair;
     els.layoutSelect.value = String(cs.layout);
     els.providerFilter.value = cs.providerFilter || 'all';
@@ -1951,6 +2171,7 @@
       cs.indicatorParams[el.dataset.param] = parseFloat(el.value) || 0;
     });
     cs.magnet = els.magnetToggle.checked;
+    if (els.stayDrawingToggle) cs.stayInDrawing = els.stayDrawingToggle.checked;
     cs.syncCrosshair = els.syncCrossToggle.checked;
     cs.layout = parseInt(els.layoutSelect.value, 10) || 1;
     cs.providerFilter = els.providerFilter.value;
@@ -2018,7 +2239,7 @@
     buildLayout(chartSet().layout, true);
   });
   els.providerFilter.addEventListener('change', function () {
-    if (!['all','deriv','binance'].includes(els.providerFilter.value) &&
+    if (!['all','deriv','binance','stooq'].includes(els.providerFilter.value) &&
         !requireFeature('allProviders', 'All providers')) {
       els.providerFilter.value = 'all';
     }
@@ -2694,7 +2915,7 @@
   function addToWatchlist(source, symbol) {
     symbol = String(symbol || '').trim();
     if (!symbol) return;
-    if (!['deriv','binance'].includes(source) &&
+    if (!['deriv','binance','stooq'].includes(source) &&
         !requireFeature('allProviders', 'All providers')) return;
     var wl = watchlist();
     var wlMax = (state.access.limits && state.access.limits.watchlist) || 5;
@@ -3094,6 +3315,21 @@
       d.style = els.dtStyle.value; d.dashed = d.style === 'dashed';
       commitDrawings(); draw();
     });
+    function setRotation(deg) {
+      var d = selectedDrawing(); if (!d || d.locked) return;
+      d.rotation = normAngle(deg);
+      if (els.dtAngle) els.dtAngle.value = d.rotation;
+      commitDrawings(); draw();
+    }
+    if (els.dtAngle) els.dtAngle.addEventListener('change', function () {
+      setRotation(parseFloat(els.dtAngle.value) || 0);
+    });
+    if (els.dtRotateL) els.dtRotateL.addEventListener('click', function () {
+      var d = selectedDrawing(); if (d) setRotation((d.rotation || 0) - 15);
+    });
+    if (els.dtRotateR) els.dtRotateR.addEventListener('click', function () {
+      var d = selectedDrawing(); if (d) setRotation((d.rotation || 0) + 15);
+    });
     els.dtClone.addEventListener('click', cloneSelectedDrawing);
     els.dtLock.addEventListener('click', function () {
       var d = selectedDrawing(); if (!d) return;
@@ -3141,10 +3377,12 @@
   });
 
   function compareRows(asset) {
-    var sources = ['binance','coinbase','kraken','okx','kucoin','gate',
-      'mexc','bitstamp','bybit'];
+    var canonical = COMPARE_ASSETS[asset];
+    var sources = canonical ? Object.keys(canonical)
+      : ['binance','coinbase','kraken','okx','kucoin','gate',
+        'mexc','bitstamp','bybit'];
     return Promise.all(sources.map(function (source) {
-      var symbol = cryptoSymbol(source, asset);
+      var symbol = canonical ? canonical[source] : cryptoSymbol(source, asset);
       return fetchCandles(source, symbol, state.tf, 50).then(function (cs) {
         var last = cs[cs.length - 1], first = cs[0];
         return { source: source, symbol: symbol, ok: true,
@@ -3185,7 +3423,7 @@
             '%</td><td>' + Math.round(r.volume).toLocaleString() +
             '</td><td>' + r.candles + ' bars</td></tr>';
         }).join('') + '</tbody></table>' +
-        '<p class="small">Median of available providers. USD vs USDT quotes differ; deviation is not arbitrage proof after fees/slippage.</p>';
+        '<p class="small">Median of available providers. Broker feeds differ by spread/session and USD vs USDT quotes differ; deviation is not arbitrage proof after fees/slippage. OANDA/Saxo/FOREX.com/Pepperstone rows show setup_required until their API credentials are configured.</p>';
     });
   });
   els.compareResults.addEventListener('click', function (e) {
@@ -3199,10 +3437,16 @@
   });
   function refreshCompareSymbols() {
     var source = els.compareSource.value;
-    els.compareSymbol.innerHTML = CRYPTO_ASSETS.map(function (asset) {
-      var symbol = cryptoSymbol(source, asset);
-      return '<option value="' + symbol + '">' + asset + ' · ' + symbol + '</option>';
-    }).join('');
+    var seen = {};
+    var opts = [];
+    MARKETS.forEach(function (group) {
+      if (group[1] !== source) return;
+      group[2].forEach(function (m) {
+        if (seen[m[0]]) return; seen[m[0]] = 1;
+        opts.push('<option value="' + m[0] + '">' + m[1] + ' · ' + m[0] + '</option>');
+      });
+    });
+    els.compareSymbol.innerHTML = opts.join('');
   }
   els.compareSource.addEventListener('change', refreshCompareSymbols);
   els.compareOverlayBtn.addEventListener('click', function () {
@@ -3616,7 +3860,7 @@
   });
   els.symbolSelect.addEventListener('change', function () {
     var parts = els.symbolSelect.value.split(':');
-    if (!['deriv','binance'].includes(parts[0]) &&
+    if (!['deriv','binance','stooq'].includes(parts[0]) &&
         !requireFeature('allProviders', 'All providers')) {
       els.symbolSelect.value = state.source + ':' + state.symbol;
       return;
@@ -3657,15 +3901,15 @@
   });
 
   // Compare controls
-  els.compareAsset.innerHTML = CRYPTO_ASSETS.map(function (asset) {
-    return '<option value="' + asset + '">' + asset + '</option>';
-  }).join('');
+  els.compareAsset.innerHTML = Object.keys(COMPARE_ASSETS).concat(CRYPTO_ASSETS)
+    .map(function (asset) {
+      return '<option value="' + asset + '">' + asset + '</option>';
+    }).join('');
   els.compareSource.innerHTML = Object.keys(PROVIDER_LABELS)
-    .filter(function (source) { return source !== 'deriv'; })
     .map(function (source) {
       return '<option value="' + source + '">' + PROVIDER_LABELS[source] + '</option>';
     }).join('');
-  els.compareSource.value = 'coinbase';
+  els.compareSource.value = 'deriv';
   refreshCompareSymbols();
   renderJournal();
   renderPaper();
@@ -3695,7 +3939,7 @@
   loadAccess().then(function () {
     // Downgrade premium selections honestly if the tier cannot use them.
     if (!hasFeature('allProviders') &&
-        !['deriv','binance'].includes(state.source)) {
+        !['deriv','binance','stooq'].includes(state.source)) {
       state.source = 'binance'; state.symbol = 'BTCUSDT';
       chartSet().providerFilter = 'all';
       buildSymbolOptions();

@@ -196,3 +196,16 @@ footer{display:none}
 .replay-bar .rp-date input{background:var(--panel3);border:1px solid transparent;border-radius:6px;color:var(--text);min-height:42px;padding:4px 6px;color-scheme:dark}
 .replay-bar #rpSelectStart.armed{background:var(--gold);color:#131722;font-weight:800}
 @media(max-width:980px){.replay-bar{flex-wrap:wrap}.replay-bar input[type=range]{flex:1 1 100%;order:20}.replay-bar #rpLabel{order:21;max-width:none}}
+
+/* Obvious always-visible timeframe selector (app + web) */
+.tf-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line-soft);flex:0 0 auto;overflow-x:auto;scrollbar-width:none}
+.tf-bar::-webkit-scrollbar{display:none}
+.tf-label{flex:0 0 auto;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--text)}
+.tf-bar .tf-group{display:inline-flex;gap:4px;padding:0;background:transparent;border:0}
+.tf-bar .tf-group button{min-width:44px;min-height:38px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer}
+.tf-bar .tf-group button:hover{color:var(--text);border-color:#5aa7ff}
+.tf-bar .tf-group button.active{background:#2962ff;border-color:#2962ff;color:#fff}
+.tf-bar .tf-group button:disabled{opacity:.35}
+@media(max-width:640px){.tf-label{font-size:11px}.tf-bar .tf-group button{min-width:42px;min-height:40px}}
+
+.dt-angle{display:inline-flex;align-items:center;gap:1px;color:var(--muted,#9aa3b2);font-size:11px}.dt-angle input{width:52px;background:#1e222d;color:inherit;border:1px solid #2a2e39;border-radius:4px;padding:3px 4px}

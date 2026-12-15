@@ -389,3 +389,14 @@ calendar/news, server-push alerts with the tab closed, Deriv volume/delta.
   step ±1 / ±10 (arrow keys, Shift = 10), scrub slider, restart from start,
   loop toggle, gold cut-line at the replay bar, future bars hidden, SEV scan
   at the replay point using only candles closed by then.
+
+## Providers: forex / metals / indices / commodities (2026-12-15)
+- **Deriv (public, free):** full active range — 25 forex pairs, XAU/XAG/XPT/XPD metals, 12 OTC indices, synthetics.
+- **Stooq (public delayed, free):** forex majors/crosses, metals, commodity futures (WTI/Brent/gas/copper/grains), world indices. Intraday floor M5, aggregated up. Note: Stooq returned empty responses from the build network on 2026-12-15; verify from production.
+- **OANDA / Saxo / FOREX.com / Pepperstone:** no legal unauthenticated candle feed exists — each requires the account holder's own API credentials. Adapters are implemented and credential-ready; until env vars are set the API returns `503 setup_required` naming the missing vars (never fake candles, no scraping/geo-evasion):
+  - OANDA v20: `OANDA_API_TOKEN`, `OANDA_ENV=practice|live` (48 forex pairs incl. exotics, metals, energy, indices).
+  - Saxo OpenAPI: `SAXO_ACCESS_TOKEN`, `SAXO_ENV=sim|live` (instrument keyword resolved to Uic, then chart samples).
+  - FOREX.com/StoneX CIAPI: `FOREXCOM_USERNAME`, `FOREXCOM_PASSWORD`, `FOREXCOM_APP_KEY` (session + market search + bar history; full-access login, treat as secret).
+  - Pepperstone via cTrader Open API: `CTRADER_CLIENT_ID`, `CTRADER_CLIENT_SECRET`, `CTRADER_ACCESS_TOKEN`, `CTRADER_ACCOUNT_ID`, `CTRADER_ENV=demo|live` (JSON WebSocket trendbars; symbol IDs resolved per account).
+- **Provider compare:** canonical EURUSD/GBPUSD/USDJPY/XAUUSD/XAGUSD/SPX500/NAS100/US30/GER40/UK100 across Deriv/Stooq/OANDA/Saxo/FOREX.com/Pepperstone, plus crypto assets across spot exchanges. Unavailable/setup rows show the reason.
+- **Drawing UX:** finishing a drawing auto-returns to the crosshair cursor; 📌 Stay-in-drawing toggle (rail + Overlays menu, persisted/synced) keeps the tool active. Selected drawings get a ⟳ rotate handle (drag, Shift = 15° snap) plus numeric angle input (−180°…180°) and ±15° buttons in the floating toolbar; rotation persists per drawing and applies to lines, shapes, text and angled horizontal/vertical levels.

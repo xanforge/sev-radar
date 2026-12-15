@@ -1,5 +1,5 @@
 /*
- * GET /api/candles?source=deriv|binance|coinbase|kraken|okx|kucoin|gate|mexc|bitstamp|bybit
+ * GET /api/candles?source=deriv|stooq|oanda|saxo|forexcom|pepperstone|binance|coinbase|kraken|okx|kucoin|gate|mexc|bitstamp|bybit
  *                  &symbol=BTCUSDT&tf=M15&limit=300
  *
  * Public candle proxy for the SEV chart. No tokens, no account access,
@@ -60,6 +60,16 @@ const PROVIDERS = {
     note: 'Spot USD; smaller pair list than USDT exchanges.' },
   bybit: { label: 'Bybit', quote: 'USDT', volume: true, delta: false,
     note: 'Spot USDT. Public endpoint may be region-restricted (403).' },
+  stooq: { label: 'Stooq', quote: 'public delayed', volume: true, delta: false,
+    note: 'Public delayed forex/metals/indices/commodity futures CSV feed.' },
+  oanda: { label: 'OANDA', quote: 'broker feed', volume: true, delta: false,
+    note: 'OANDA v20 REST. Needs OANDA_API_TOKEN (practice or live account token).' },
+  saxo: { label: 'Saxo', quote: 'broker feed', volume: false, delta: false,
+    note: 'Saxo OpenAPI. Needs SAXO_ACCESS_TOKEN (SIM 24h or OAuth live token).' },
+  forexcom: { label: 'FOREX.com', quote: 'broker feed', volume: false, delta: false,
+    note: 'FOREX.com/StoneX CIAPI. Needs FOREXCOM_USERNAME/PASSWORD/APP_KEY.' },
+  pepperstone: { label: 'Pepperstone (cTrader)', quote: 'broker feed', volume: true, delta: false,
+    note: 'Pepperstone via cTrader Open API. Needs CTRADER_CLIENT_ID/SECRET/ACCESS_TOKEN/ACCOUNT_ID.' },
 };
 
 const BINANCE_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com'];
@@ -84,6 +94,11 @@ const SYMBOL_PATTERNS = {
   kraken: /^[A-Z0-9]{5,20}$/,
   gate: /^[A-Z0-9]{2,15}_[A-Z0-9]{2,10}$/,
   bitstamp: /^[a-z0-9]{5,20}$/,
+  stooq: /^(\^[a-z0-9]{2,10}|[a-z0-9]{2,12}(\.[a-z])?)$/,
+  oanda: /^[A-Z0-9]{2,10}_[A-Z]{3}$/,
+  saxo: /^[A-Z0-9]{3,12}$/,
+  forexcom: /^[A-Z0-9]{2,10}(\/[A-Z]{3})?$/,
+  pepperstone: /^[A-Z0-9]{3,12}$/,
 };
 
 function validSymbol(source, symbol) {
@@ -103,13 +118,23 @@ function cleanCandles(rows) {
   return [...byTime.values()].sort((a, b) => a.time - b.time);
 }
 
-async function fetchJson(url, label) {
+async function fetchJson(url, label, options = {}) {
   const res = await fetch(url, {
-    signal: AbortSignal.timeout(12000),
-    headers: { accept: 'application/json', 'user-agent': 'SEV-Radar/1.0' },
+    signal: AbortSignal.timeout(15000),
+    ...options,
+    headers: { accept: 'application/json', 'user-agent': 'SEV-Radar/1.0',
+      ...(options.headers || {}) },
   });
   if (!res.ok) throw new Error(`${label} HTTP ${res.status}`);
   return res.json();
+}
+class SetupRequired extends Error {
+  constructor(missing) { super('setup_required: ' + missing.join(', '));
+    this.code = 'setup_required'; this.missing = missing; }
+}
+function needEnv(env, names) {
+  const missing = names.filter((n) => !env[n]);
+  if (missing.length) throw new SetupRequired(missing);
 }
 
 // ------------------------------------------------------------- Binance
@@ -432,10 +457,237 @@ async function fetchBybit(symbol, tf, limit) {
     `https://api.bybit.com/v5/market/kline?${qs}`, 'Bybit'));
 }
 
+// ------------------------------------------------- forex / CFD brokers
+// OANDA, Saxo, FOREX.com and Pepperstone(cTrader) do NOT publish legal
+// unauthenticated candle feeds: every one requires the account holder's
+// own API credentials. These adapters read credentials only from server
+// env vars and return 503 setup_required naming the missing vars until
+// the owner configures them. No scraping, no geo-evasion, no fake data.
+
+// Stooq public delayed CSV (forex, metals, indices, commodity futures).
+function parseStooqCsv(text) {
+  const lines = String(text || '').trim().split(/\r?\n/);
+  if (lines.length < 2 || !/^date/i.test(lines[0])) {
+    throw new Error('Stooq: unexpected response');
+  }
+  const head = lines[0].toLowerCase().split(',');
+  const idx = (n) => head.indexOf(n);
+  return cleanCandles(lines.slice(1).map((line) => {
+    const r = line.split(',');
+    const date = r[idx('date')]; const time = idx('time') >= 0 ? r[idx('time')] : '';
+    const stamp = Date.parse(`${date}T${time || '00:00:00'}Z`);
+    return { time: Math.floor(stamp / 1000), open: Number(r[idx('open')]),
+      high: Number(r[idx('high')]), low: Number(r[idx('low')]),
+      close: Number(r[idx('close')]),
+      volume: idx('volume') >= 0 ? Number(r[idx('volume')]) || 0 : 0 };
+  }));
+}
+async function fetchStooq(symbol, tf, limit) {
+  // Stooq intervals: 5 = 5-minute intraday, d = daily, w = weekly.
+  const base = tf === 'W1' ? 'w' : (TF_SECONDS[tf] >= 86400 ? 'd' : '5');
+  const res = await fetch(
+    `https://stooq.com/q/d/l/?s=${encodeURIComponent(symbol)}&i=${base}`,
+    { signal: AbortSignal.timeout(15000),
+      headers: { 'user-agent': 'SEV-Radar/1.0' } });
+  if (!res.ok) throw new Error(`Stooq HTTP ${res.status}`);
+  let candles = parseStooqCsv(await res.text());
+  const baseSec = base === 'w' ? 604800 : base === 'd' ? 86400 : 300;
+  if (TF_SECONDS[tf] > baseSec) candles = aggregateCandles(candles, TF_SECONDS[tf]);
+  else if (TF_SECONDS[tf] < baseSec) {
+    throw new Error(`Stooq intraday floor is M5; ${tf} unavailable on this feed`);
+  }
+  return candles.slice(-limit);
+}
+
+// OANDA v20 REST: GET /v3/instruments/{instrument}/candles
+const OANDA_GRAN = { M1: 'M1', M3: 'M1', M5: 'M5', M15: 'M15', M30: 'M30',
+  H1: 'H1', H2: 'H2', H4: 'H4', H6: 'H6', H12: 'H12', D1: 'D', W1: 'W' };
+function parseOandaCandles(raw) {
+  const rows = (raw && raw.candles) || [];
+  return cleanCandles(rows.map((c) => {
+    const m = c.mid || c.bid || c.ask || {};
+    return { time: Math.floor(Date.parse(c.time) / 1000),
+      open: Number(m.o), high: Number(m.h), low: Number(m.l),
+      close: Number(m.c), volume: Number(c.volume) || 0 };
+  }));
+}
+async function fetchOanda(symbol, tf, limit, env) {
+  needEnv(env, ['OANDA_API_TOKEN']);
+  const host = env.OANDA_ENV === 'live'
+    ? 'https://api-fxtrade.oanda.com' : 'https://api-fxpractice.oanda.com';
+  const baseTf = tf === 'M3' ? 'M1' : tf;
+  const qs = new URLSearchParams({ price: 'M', granularity: OANDA_GRAN[tf],
+    count: String(Math.min(limit * (tf === 'M3' ? 3 : 1), 5000)) });
+  let candles = parseOandaCandles(await fetchJson(
+    `${host}/v3/instruments/${symbol}/candles?${qs}`, 'OANDA',
+    { headers: { authorization: `Bearer ${env.OANDA_API_TOKEN}` } }));
+  if (baseTf !== tf) candles = aggregateCandles(candles, TF_SECONDS[tf]);
+  return candles.slice(-limit);
+}
+
+// Saxo OpenAPI: resolve keyword -> Uic/AssetType, then /chart/v3/charts.
+function parseSaxoCandles(raw) {
+  const rows = (raw && raw.Data) || [];
+  return cleanCandles(rows.map((c) => ({
+    time: Math.floor(Date.parse(c.Time) / 1000),
+    open: Number(c.Open != null ? c.Open : c.OpenBid),
+    high: Number(c.High != null ? c.High : c.HighBid),
+    low: Number(c.Low != null ? c.Low : c.LowBid),
+    close: Number(c.Close != null ? c.Close : c.CloseBid),
+    volume: Number(c.Volume) || 0,
+  })));
+}
+async function fetchSaxo(symbol, tf, limit, env) {
+  needEnv(env, ['SAXO_ACCESS_TOKEN']);
+  const host = env.SAXO_ENV === 'live'
+    ? 'https://gateway.saxobank.com/openapi'
+    : 'https://gateway.saxobank.com/sim/openapi';
+  const headers = { authorization: `Bearer ${env.SAXO_ACCESS_TOKEN}` };
+  const search = await fetchJson(
+    `${host}/ref/v1/instruments?Keywords=${encodeURIComponent(symbol)}` +
+    '&AssetTypes=FxSpot,CfdOnIndex,CfdOnFutures,CfdOnStock,ContractFutures',
+    'Saxo instruments', { headers });
+  const rows = (search && search.Data) || [];
+  const hit = rows.find((r) => String(r.Symbol).replace(/[^A-Z0-9]/gi, '')
+    .toUpperCase() === symbol) || rows[0];
+  if (!hit) throw new Error(`Saxo: instrument ${symbol} not found`);
+  const horizon = Math.max(1, Math.round(TF_SECONDS[tf] / 60));
+  const qs = new URLSearchParams({ Uic: String(hit.Identifier),
+    AssetType: hit.AssetType, Horizon: String(horizon),
+    Count: String(Math.min(limit, 1200)), Mode: 'UpTo',
+    Time: new Date().toISOString() });
+  return parseSaxoCandles(await fetchJson(
+    `${host}/chart/v3/charts?${qs}`, 'Saxo chart', { headers })).slice(-limit);
+}
+
+// FOREX.com / StoneX CIAPI: session login, market search, bar history.
+function parseForexcomBars(raw) {
+  const rows = (raw && (raw.PriceBars || raw.priceBars)) || [];
+  return cleanCandles(rows.map((b) => {
+    const m = String(b.BarDate || b.barDate || '').match(/(\d{10,})/);
+    return { time: m ? Math.floor(Number(m[1]) / 1000)
+        : Math.floor(Date.parse(b.BarDate) / 1000),
+      open: Number(b.Open), high: Number(b.High), low: Number(b.Low),
+      close: Number(b.Close), volume: 0 };
+  }));
+}
+async function fetchForexcom(symbol, tf, limit, env) {
+  needEnv(env, ['FOREXCOM_USERNAME', 'FOREXCOM_PASSWORD', 'FOREXCOM_APP_KEY']);
+  const host = env.FOREXCOM_HOST || 'https://ciapi.cityindex.com/TradingAPI';
+  const session = await fetchJson(`${host}/session`, 'FOREX.com session', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ UserName: env.FOREXCOM_USERNAME,
+      Password: env.FOREXCOM_PASSWORD, AppKey: env.FOREXCOM_APP_KEY }),
+  });
+  const token = session && (session.Session || session.session);
+  if (!token) throw new Error('FOREX.com: session login failed');
+  const headers = { session: token, username: env.FOREXCOM_USERNAME };
+  const name = symbol.includes('/') ? symbol
+    : symbol.length === 6 ? `${symbol.slice(0, 3)}/${symbol.slice(3)}` : symbol;
+  const found = await fetchJson(
+    `${host}/market/search?MarketName=${encodeURIComponent(name)}&MaxResults=10`,
+    'FOREX.com market search', { headers });
+  const markets = (found && (found.Markets || found.markets)) || [];
+  const hit = markets.find((m) => String(m.Name || m.name || '')
+    .replace(/\s/g, '').toUpperCase() === name.replace('/', '')) || markets[0];
+  if (!hit) throw new Error(`FOREX.com: market ${name} not found`);
+  const interval = TF_SECONDS[tf] >= 604800 ? ['WEEK', 1]
+    : TF_SECONDS[tf] >= 86400 ? ['DAY', 1]
+    : TF_SECONDS[tf] >= 3600 ? ['HOUR', TF_SECONDS[tf] / 3600]
+    : ['MINUTE', Math.max(1, TF_SECONDS[tf] / 60)];
+  const qs = new URLSearchParams({ PriceType: 'MID', Interval: interval[0],
+    Span: String(interval[1]), PriceBars: String(Math.min(limit, 4000)) });
+  const id = hit.MarketId || hit.marketId || hit.Id;
+  return parseForexcomBars(await fetchJson(
+    `${host}/market/${id}/barhistory?${qs}`, 'FOREX.com barhistory',
+    { headers })).slice(-limit);
+}
+
+// Pepperstone via cTrader Open API (JSON over WebSocket).
+// Payload types: 2100 app auth, 2102 account auth, 2114 symbols list,
+// 2137 get trendbars. Prices are integers scaled by 100000.
+const CTRADER_PERIOD = { M1: 1, M5: 5, M15: 7, M30: 8, H1: 9, H4: 10,
+  H12: 11, D1: 12, W1: 13 };
+function parseCtraderTrendbars(rows) {
+  return cleanCandles((rows || []).map((b) => {
+    const low = Number(b.low) / 100000;
+    return { time: Math.floor(Number(b.utcTimestampInMinutes) * 60),
+      open: low + Number(b.deltaOpen || 0) / 100000,
+      high: low + Number(b.deltaHigh || 0) / 100000, low,
+      close: low + Number(b.deltaClose || 0) / 100000,
+      volume: Number(b.volume) || 0 };
+  }));
+}
+function fetchPepperstone(symbol, tf, limit, env) {
+  needEnv(env, ['CTRADER_CLIENT_ID', 'CTRADER_CLIENT_SECRET',
+    'CTRADER_ACCESS_TOKEN', 'CTRADER_ACCOUNT_ID']);
+  const baseTf = CTRADER_PERIOD[tf] ? tf
+    : ({ M3: 'M1', H2: 'H1', H6: 'H1' })[tf];
+  const url = env.CTRADER_ENV === 'live'
+    ? 'wss://live.ctraderapi.com:5036' : 'wss://demo.ctraderapi.com:5036';
+  const accountId = Number(env.CTRADER_ACCOUNT_ID);
+  return new Promise((resolve, reject) => {
+    if (typeof WebSocket === 'undefined') {
+      reject(new Error('global WebSocket unavailable in this Node runtime'));
+      return;
+    }
+    let settled = false; let seq = 0;
+    const ws = new WebSocket(url);
+    const timer = setTimeout(() => finish(new Error('cTrader WS timeout')), 20000);
+    function finish(err, candles) {
+      if (settled) return; settled = true; clearTimeout(timer);
+      try { ws.close(); } catch (_) { /* closed */ }
+      if (err) reject(err); else resolve(candles);
+    }
+    function send(payloadType, payload) {
+      ws.send(JSON.stringify({ payloadType, payload,
+        clientMsgId: String(++seq) }));
+    }
+    ws.addEventListener('open', () => send(2100, {
+      clientId: env.CTRADER_CLIENT_ID, clientSecret: env.CTRADER_CLIENT_SECRET }));
+    ws.addEventListener('message', (event) => {
+      let msg; try { msg = JSON.parse(String(event.data)); } catch (_) { return; }
+      const p = msg.payload || {};
+      if (msg.payloadType === 2142 || p.errorCode) {
+        finish(new Error(`cTrader: ${p.description || p.errorCode || 'error'}`));
+        return;
+      }
+      if (msg.payloadType === 2101) {
+        send(2102, { ctidTraderAccountId: accountId,
+          accessToken: env.CTRADER_ACCESS_TOKEN });
+      } else if (msg.payloadType === 2103) {
+        send(2114, { ctidTraderAccountId: accountId,
+          includeArchivedSymbols: false });
+      } else if (msg.payloadType === 2115) {
+        const hit = (p.symbol || []).find((s) =>
+          String(s.symbolName).replace(/[^A-Z0-9]/gi, '').toUpperCase() === symbol);
+        if (!hit) { finish(new Error(`Pepperstone: symbol ${symbol} not on account`)); return; }
+        const to = Date.now();
+        send(2137, { ctidTraderAccountId: accountId, symbolId: hit.symbolId,
+          period: CTRADER_PERIOD[baseTf],
+          fromTimestamp: to - limit * TF_SECONDS[tf] * 1000 * 2,
+          toTimestamp: to, count: Math.min(limit * 2, 5000) });
+      } else if (msg.payloadType === 2138) {
+        let candles = parseCtraderTrendbars(p.trendbar);
+        if (baseTf !== tf) candles = aggregateCandles(candles, TF_SECONDS[tf]);
+        candles = candles.slice(-limit);
+        if (!candles.length) finish(new Error('Pepperstone: no trendbars'));
+        else finish(null, candles);
+      }
+    });
+    ws.addEventListener('error', () => finish(new Error('cTrader WS connection error')));
+    ws.addEventListener('close', () => {
+      if (!settled) finish(new Error('cTrader WS closed early'));
+    });
+  });
+}
+
 const FETCHERS = {
   coinbase: fetchCoinbase, kraken: fetchKraken, okx: fetchOkx,
   kucoin: fetchKucoin, gate: fetchGate, mexc: fetchMexc,
-  bitstamp: fetchBitstamp, bybit: fetchBybit,
+  bitstamp: fetchBitstamp, bybit: fetchBybit, stooq: fetchStooq,
+  oanda: fetchOanda, saxo: fetchSaxo, forexcom: fetchForexcom,
+  pepperstone: fetchPepperstone,
 };
 
 
@@ -715,13 +967,20 @@ async function handler(req, res, env = process.env) {
     let candles;
     if (source === 'binance') candles = await fetchBinance(symbol, interval, limit);
     else if (source === 'deriv') candles = await fetchDeriv(symbol, granularity, limit);
-    else candles = await FETCHERS[source](symbol, tf, limit);
+    else candles = await FETCHERS[source](symbol, tf, limit, env);
     if (!candles.length) throw new Error(`${provider.label}: no candles for ${symbol}`);
     return send(200, {
       candles, source, provider, symbol, tf,
       tier: premium && access ? access.tier : 'free',
     }, premium ? 0 : cacheSeconds, premium);
   } catch (err) {
+    if (err && err.code === 'setup_required') {
+      return send(503, { error: 'setup_required', missing: err.missing,
+        source, provider, symbol, tf, mode,
+        message: `${provider.label} needs the account holder's API credentials ` +
+          `configured on the server (${err.missing.join(', ')}). ` +
+          'No public unauthenticated feed exists for this broker.' }, 0, true);
+    }
     return send(502, {
       error: String((err && err.message) || err),
       source, provider, symbol, tf, mode,
@@ -747,3 +1006,8 @@ module.exports.parseBybitCandles = parseBybitCandles;
 module.exports.fetchDepth = fetchDepth;
 module.exports.fetchTrades = fetchTrades;
 module.exports.fetchFunding = fetchFunding;
+module.exports.parseStooqCsv = parseStooqCsv;
+module.exports.parseOandaCandles = parseOandaCandles;
+module.exports.parseSaxoCandles = parseSaxoCandles;
+module.exports.parseForexcomBars = parseForexcomBars;
+module.exports.parseCtraderTrendbars = parseCtraderTrendbars;

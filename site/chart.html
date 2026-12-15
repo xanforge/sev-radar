@@ -39,9 +39,13 @@
       <option value="mexc">MEXC · Radar</option>
       <option value="bitstamp">Bitstamp · Radar</option>
       <option value="bybit">Bybit · Radar</option>
+      <option value="stooq">Stooq (forex/indices)</option>
+      <option value="oanda">OANDA · Radar</option>
+      <option value="saxo">Saxo · Radar</option>
+      <option value="forexcom">FOREX.com · Radar</option>
+      <option value="pepperstone">Pepperstone (cTrader) · Radar</option>
     </select>
   </label>
-  <div class="tf-group" id="tfGroup" role="group" aria-label="Timeframe"></div>
   <label class="control">Type
     <select id="chartTypeSelect" aria-label="Chart type">
       <option value="candles">Candles</option>
@@ -70,6 +74,7 @@
       <label><input type="checkbox" id="sessionsToggle"> Sessions</label>
       <label><input type="checkbox" id="magnetToggle" checked> Magnet</label>
       <label><input type="checkbox" id="syncCrossToggle" checked> Sync crosshair</label>
+      <label title="Off: return to crosshair after each drawing. On: keep the drawing tool active."><input type="checkbox" id="stayDrawingToggle"> Stay in drawing</label>
     </div>
   </details>
   <label class="control">Layout
@@ -86,6 +91,7 @@
   <button id="replayBtn" class="btn ghost" type="button" title="Replay (Radar)">Replay</button>
 </div>
 
+<div class="tf-bar"><span class="tf-label">⏱ Timeframe</span><div class="tf-group" id="tfGroup" role="group" aria-label="Timeframe selector"></div></div>
 <main class="layout">
   <section class="chart-wrap">
     <div class="draw-tools" id="drawTools" role="toolbar" aria-label="Drawing tools">
@@ -108,6 +114,7 @@
       <button type="button" data-tool="longpos" title="Long position: entry, stop, target (3 clicks)">L↑</button>
       <button type="button" data-tool="shortpos" title="Short position: entry, stop, target (3 clicks)">S↓</button>
       <button type="button" data-tool="eraser" title="Eraser (click a drawing)">⌫</button>
+      <button type="button" id="stayDrawingBtn" aria-pressed="false" title="Stay in drawing: keep tool active after drawing (off = auto-return to crosshair)">📌</button>
       <button type="button" class="rail-sep" id="undoBtn" title="Undo drawing (Ctrl+Z)">↩</button>
       <button type="button" id="redoBtn" title="Redo drawing (Ctrl+Y)">↪</button>
       <button type="button" id="deleteDrawing" title="Delete selected drawing (Del)">🗑</button>
@@ -129,6 +136,9 @@
               <option value="solid">━ Solid</option><option value="dashed">┄ Dashed</option>
               <option value="dotted">┈ Dotted</option>
             </select>
+            <button type="button" id="dtRotateL" title="Rotate -15°" aria-label="Rotate left 15 degrees">⟲</button>
+            <label class="dt-angle" title="Rotation angle in degrees"><input id="dtAngle" type="number" min="-180" max="180" step="1" value="0" aria-label="Rotation angle degrees">°</label>
+            <button type="button" id="dtRotateR" title="Rotate +15°" aria-label="Rotate right 15 degrees">⟳</button>
             <button type="button" id="dtClone" title="Clone" aria-label="Clone drawing">⧉</button>
             <button type="button" id="dtLock" title="Lock" aria-label="Lock drawing">🔓</button>
             <button type="button" id="dtHide" title="Hide" aria-label="Hide drawing">◉</button>
@@ -366,7 +376,7 @@
 
         <section class="panel" data-panel="compare" id="comparePanel">
       <h2>Provider compare <span class="lock">Radar</span></h2>
-      <p class="small">Same crypto asset across public spot feeds. USD and USDT quotes are labelled separately — they are not identical. Click a row to load that provider.</p>
+      <p class="small">Same asset across Deriv, Stooq, OANDA, Saxo, FOREX.com, Pepperstone (forex/metals/indices) or crypto spot feeds. USD and USDT quotes are labelled separately. Broker rows need their API credentials configured. Click a row to load that provider.</p>
       <div class="row">
         <select id="compareAsset" aria-label="Compare asset"></select>
         <button id="compareRun" type="button" class="btn primary small">Compare providers</button>

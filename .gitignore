@@ -10,3 +10,10 @@ proof-log.jsonl
 node_modules/
 .vercel/
 *.log
+
+android/local.properties
+android/.gradle/
+android/app/build/
+android/build/
+*.apk
+*.aab
