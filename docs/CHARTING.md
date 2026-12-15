@@ -267,9 +267,9 @@ with real volume.
   1006) while Binance worked; the API returns a graceful `502` and the
   chart demos with clear labelling if that happens in production too.
   Verify Deriv symbols on the live deployment.
-- No live tick streaming: candles refresh on symbol/timeframe change,
-  scan/backtest run, or the Refresh button; alerts poll on an interval.
-  Alerts cannot fire from a closed tab (no server push).
+- Live streaming runs while the chart tab is open (see below); alerts
+  fire from live ticks in-tab but cannot fire from a closed tab
+  (no server push).
 - Backtest is single-position, limit-retest only, bar-resolution fills
   (no intrabar path beyond SL-first), no partials/trailing/breakeven.
 - MSNR/QM/SNRC heuristics are approximations of hand-marked concepts.
@@ -400,3 +400,37 @@ calendar/news, server-push alerts with the tab closed, Deriv volume/delta.
   - Pepperstone via cTrader Open API: `CTRADER_CLIENT_ID`, `CTRADER_CLIENT_SECRET`, `CTRADER_ACCESS_TOKEN`, `CTRADER_ACCOUNT_ID`, `CTRADER_ENV=demo|live` (JSON WebSocket trendbars; symbol IDs resolved per account).
 - **Provider compare:** canonical EURUSD/GBPUSD/USDJPY/XAUUSD/XAGUSD/SPX500/NAS100/US30/GER40/UK100 across Deriv/Stooq/OANDA/Saxo/FOREX.com/Pepperstone, plus crypto assets across spot exchanges. Unavailable/setup rows show the reason.
 - **Drawing UX:** finishing a drawing auto-returns to the crosshair cursor; 📌 Stay-in-drawing toggle (rail + Overlays menu, persisted/synced) keeps the tool active. Selected drawings get a ⟳ rotate handle (drag, Shift = 15° snap) plus numeric angle input (−180°…180°) and ±15° buttons in the floating toolbar; rotation persists per drawing and applies to lines, shapes, text and angled horizontal/vertical levels.
+
+
+## Live streaming data (2026-12-15)
+
+Historical candles load once from `/api/candles`; after that the forming
+candle updates live and rolls a new bar at the timeframe boundary —
+the chart is no longer refresh-only. The header badge always states
+the real transport: `● LIVE · WS <price>`, `● LIVE · 5s poll <price>`,
+`● DELAYED · 20s` (Stooq), `● RECONNECTING…`, or `● DEMO — NOT LIVE`.
+
+- **WebSocket tick/kline streams (browser-direct, public feeds):**
+  Deriv ticks (synthetics/forex/metals/indices), Binance kline stream
+  via data-stream.binance.vision (with taker-buy volume/delta),
+  Coinbase ticker, Kraken v2 ticker, OKX tickers, Gate.io spot.tickers,
+  Bitstamp live trades, Bybit spot tickers, MEXC miniTicker.
+  Heartbeats/pings per provider, exponential-backoff reconnect,
+  60s silent-socket watchdog, pause in replay, resume on tab visible.
+- **Authenticated live poll (credential brokers):** Saxo, OANDA,
+  FOREX.com and Pepperstone have no browser-safe public stream and
+  account tokens must never reach the browser, so the chart refreshes
+  the forming candle every 5s through `/api/candles?live=1`
+  (cache-bypassing, returns `serverTime`/`forming`/`lastPrice`,
+  tier-gated server-side exactly like historical candles).
+  KuCoin (token-issued WS) uses the same poll; Stooq polls at 20s and
+  is labelled DELAYED because the source itself is delayed.
+- **Fallback honesty:** if a WebSocket is unreachable from the user's
+  network/region (no message in 9s), the poll becomes the live feed
+  for that session and the badge says so. Poll also reconciles every
+  30s under a healthy socket. No ticks are ever fabricated; DEMO data
+  is never streamed.
+- Live ticks update OHLC/volume/delta, the last-price line, OHLC
+  readout and price alerts; the view follows appended bars only when
+  already at the live edge. SEV scans/backtests still use closed
+  candles only — the forming bar never leaks into a signal.
