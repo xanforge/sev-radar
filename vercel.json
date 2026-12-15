@@ -51,6 +51,10 @@
     {
       "source": "/proof",
       "destination": "/proof.html"
+    },
+    {
+      "source": "/pricing",
+      "destination": "/index.html"
     }
   ]
 }

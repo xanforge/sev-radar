@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const { api, showMsg, handleError } = window.SEV;
+  const { api, showMsg, handleError, track, attribution } = window.SEV;
   const msg = document.getElementById('msg');
   const params = new URLSearchParams(location.search);
   let mode = params.get('mode') === 'register' || location.pathname === '/register' ? 'register' : 'login';
@@ -66,7 +66,9 @@
 
   document.getElementById('auth-form').addEventListener('submit', async e => {
     e.preventDefault();
-    const body = { email: document.getElementById('email').value.trim(), password: document.getElementById('password').value };
+    const a = attribution();
+    const body = { email: document.getElementById('email').value.trim(), password: document.getElementById('password').value, ref: a.ref, source: a.source };
+    if (mode === 'register') track('register_click');
     const r = await api('/api/auth/' + mode, { method: 'POST', body });
     if (r.ok) {
       if (mode === 'register') {

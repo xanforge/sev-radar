@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /login
+Disallow: /api/
+Sitemap: https://sev-radar.vercel.app/sitemap.xml

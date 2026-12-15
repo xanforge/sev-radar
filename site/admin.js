@@ -21,7 +21,24 @@
     document.getElementById('overview').innerHTML = [
       ['Users', d.users], ['Waitlist', d.waitlist], ['Orders pending proof review', d.ordersPending],
       ['Active subs', d.activeSubs], ['Verified revenue', rev], ['Codes issued', d.codes],
+      ['MRR estimate (USD list)', '$' + (d.mrrUsdEstimate ?? 0)],
+      ['Trials started', d.trialsStarted ?? 0],
+      ['Referrals rewarded', (d.referrals || {}).rewarded ?? 0],
     ].map(([k, v]) => `<div class="card"><h3>${esc(k)}</h3><div class="price">${esc(v)}</div></div>`).join('');
+    const moneyMap = m => Object.entries(m || {}).map(([c, a]) => fmtMoney(a, c)).join(' + ') || '—';
+    const rows = (obj, fmt) => Object.entries(obj || {}).map(([k, v]) =>
+      `<tr><td>${esc(k)}</td><td>${esc(fmt ? fmt(v) : v)}</td></tr>`).join('') || '<tr><td colspan="2">—</td></tr>';
+    document.getElementById('revenue-detail').innerHTML = `
+      <div class="grid">
+      <div class="card"><h3>Revenue by plan (verified only)</h3><table><tbody>${rows(d.revenueByPlan, moneyMap)}</tbody></table>
+      <p class="small">Pending order value: ${esc(moneyMap(d.pendingValue))} · Verified orders: ${esc(d.verifiedOrders ?? 0)}/${esc(d.ordersTotal)}</p></div>
+      <div class="card"><h3>Orders by status</h3><table><tbody>${rows(d.ordersByStatus)}</tbody></table>
+      <p class="small">Active by plan: ${esc(Object.entries(d.activeByPlan || {}).map(([k, v]) => k + ' ' + v).join(' · ') || '—')}</p></div>
+      <div class="card"><h3>Funnel (aggregate, no PII)</h3><table><tbody>${rows(d.funnel)}</tbody></table>
+      <p class="small">Pricing→order ${esc(d.conversion?.pricingToOrderPct ?? '—')}% · Order→verified ${esc(d.conversion?.orderToVerifiedPct ?? '—')}% · Register→order ${esc(d.conversion?.registerToOrderPct ?? '—')}%</p></div>
+      <div class="card"><h3>Waitlist interest / sources</h3><table><tbody>${rows(d.waitlistInterest)}</tbody></table>
+      <p class="small">Sources: ${esc(Object.keys(d.funnelSources || {}).join(', ') || 'none yet — share links with ?utm_source=telegram etc.')}</p></div>
+      </div>`;
   } else handleError(msg, ov);
 
   const loadOrders = async () => {

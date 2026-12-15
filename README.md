@@ -141,6 +141,14 @@ valid (Volatility 100 (1s) sell, CRASH300N buy).
 - Education only — not financial advice. No trade execution, ever, in this product.
 
 
+## Monetization
+
+Free / Radar $25mo·$60qtr / Pro $50·$125 (NGN/EUR/GBP equivalents),
+7-day no-card Radar trial, BX referral (+7d both on first verified
+payment), manual Grey/bank payment with proof verification, aggregate
+funnel analytics and an admin revenue dashboard. No performance claims
+below the 30-alert proof gate. Detail: `docs/MONETIZATION.md`.
+
 ## Chart tiers
 
 Free basic chart (Deriv + Binance, core timeframes, 300 candles), Radar

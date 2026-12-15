@@ -47,7 +47,10 @@ Required:
 Payments (manual verification; until set, orders are created with status
 `awaiting_payment_details` and tell the user to contact admin — no numbers invented):
 - `GREY_USD_ACCOUNT_NAME`, `GREY_USD_ACCOUNT_NUMBER`, `GREY_USD_BANK` (USD via Grey)
+- `GREY_EUR_ACCOUNT_NAME`, `GREY_EUR_IBAN`, `GREY_EUR_BANK` (+ optional `GREY_EUR_SWIFT`, `GREY_EUR_BANK_ADDRESS`)
+- `GREY_GBP_ACCOUNT_NAME`, `GREY_GBP_ACCOUNT_NUMBER`, `GREY_GBP_SORT_CODE`, `GREY_GBP_BANK`
 - `NGN_BANK_NAME`, `NGN_ACCOUNT_NAME`, `NGN_ACCOUNT_NUMBER` (NGN bank transfer)
+Full monetization (trial, referral, funnel, revenue dashboard): `docs/MONETIZATION.md`.
 
 Telegram private access:
 - `TELEGRAM_BOT_TOKEN` — from BotFather (already exists; set it in Vercel, never commit)
@@ -141,7 +144,7 @@ Auth: `POST /api/auth/register|login|logout|verify|resend-verification|reset-req
 `GET /api/auth/me`. scrypt password hashing, HMAC session cookie
 (httpOnly, SameSite=Lax, Secure in production), CSRF double-submit on
 authenticated mutations, login rate-limit + lockout.
-User: `POST|GET /api/orders`, `POST /api/orders/:id/proof`,
+User: `POST|GET /api/orders`, `POST /api/orders/:id/proof`, `POST /api/trial/start` (7-day Radar, once), `GET /api/referral`, `POST /api/events` (aggregate funnel),
 `GET /api/subscription`, `GET|PUT /api/preferences`,
 `POST /api/codes/redeem`, `POST /api/telegram/link-code|invite`.
 Admin: `GET /api/admin/overview|orders|users|codes|telegram/users|audit`

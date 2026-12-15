@@ -1,6 +1,6 @@
 'use strict';
 (async () => {
-  const { esc, api, showMsg, handleError, fmtMoney } = window.SEV;
+  const { esc, api, showMsg, handleError, fmtMoney, track, attribution, copyText } = window.SEV;
   const msg = document.getElementById('msg');
   const me = await api('/api/auth/me');
   if (!me.ok) {
@@ -43,6 +43,27 @@
     : sub.active
       ? `<strong>${esc(sub.plan)}</strong> · ${esc(sub.status)}<p class="small">Expires ${esc(new Date(sub.expiresAt).toLocaleDateString())} · ${sub.daysLeft} day(s) left${sub.status === 'grace' ? ' · in grace period' : ''}</p>`
       : `<strong>Free</strong><p class="small">${sub.status === 'expired' ? 'Your subscription expired — renew below.' : 'Public proof group access. Upgrade below for real-time private alerts.'}</p>`;
+
+  // Trial + referral
+  if (!isOwner && !user.trialUsed && !sub.active) {
+    document.getElementById('trial-section').style.display = '';
+    document.getElementById('start-trial').onclick = async () => {
+      track('trial_click');
+      const r = await api('/api/trial/start', { method: 'POST', body: {} });
+      if (r.ok) { showMsg(msg, r.data.note, 'ok'); setTimeout(() => location.reload(), 1200); }
+      else handleError(msg, r);
+    };
+  }
+  const ref = await api('/api/referral');
+  if (ref.ok) {
+    const d = ref.data.referral;
+    const link = location.origin + d.link;
+    document.getElementById('referral-link').value = link;
+    document.getElementById('referral-rule').textContent = d.rule;
+    document.getElementById('referral-stats').textContent =
+      d.referredCount + ' registered with your link · ' + d.rewardedCount + ' paid · ' + d.daysEarned + ' bonus day(s) earned.';
+    document.getElementById('copy-referral').onclick = e => { copyText(link, e.target); track('share_click'); };
+  }
 
   // Telegram card
   const tg = document.getElementById('tg');
@@ -125,16 +146,27 @@
       plan: document.getElementById('plan').value,
       billing: document.getElementById('billing').value,
       currency: document.getElementById('currency').value,
+      source: attribution().source,
     } });
     const el = document.getElementById('order-result');
     if (!r.ok) return handleError(msg, r);
     const i = r.data.paymentInstructions, o = r.data.order;
+    track('order_created');
+    const fields = i.ready ? [
+      ['Method', i.method], ['Bank', i.bank], ['Account name', i.accountName],
+      ['Account number', i.accountNumber], ['IBAN', i.iban], ['Sort code', i.sortCode],
+      ['SWIFT/BIC', i.swift], ['Account type', i.accountType],
+      ['ACH routing', i.achRouting], ['Wire routing', i.wireRouting],
+      ['Bank address', i.bankAddress], ['Narration / reference (use exactly)', i.narration],
+    ].filter(([, v]) => v) : [];
     el.innerHTML = `<div class="msg ${i.ready ? 'ok' : 'warn'}">
-      <strong>Order ${esc(o.reference)}</strong> — ${fmtMoney(o.amount, o.currency)}<br>
+      <strong>Order ${esc(o.reference)}</strong> — ${fmtMoney(o.amount, o.currency)}${o.expiresAt ? ' · pay by ' + esc(new Date(o.expiresAt).toLocaleString()) : ''}<br>
       ${i.ready
-        ? `${esc(i.method)}<br>Bank: ${esc(i.bank || '—')}<br>Account name: ${esc(i.accountName)}<br>Account number: <code>${esc(i.accountNumber)}</code><br>Narration/reference: <code>${esc(i.narration)}</code><br>${esc(i.note)}`
+        ? fields.map(([k, v]) => `${esc(k)}: <code>${esc(v)}</code> <button class="btn ghost" data-copy="${esc(v)}" style="padding:2px 10px">Copy</button>`).join('<br>') +
+          `<br>${esc(i.note)}<br><strong>Safety:</strong> only pay the details shown here for this order. We never ask for BVN, card details or payment to a personal chat.`
         : esc(i.note)}
       <br>${esc(r.data.next)}</div>`;
+    el.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copyText(b.dataset.copy, b));
     loadOrders();
   };
 

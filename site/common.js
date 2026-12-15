@@ -29,9 +29,34 @@ window.SEV = (() => {
     if (r.data && r.data.error === 'setup_required') showMsg(el, setupMessage(r.data), 'warn');
     else showMsg(el, (r.data && (r.data.message || r.data.error)) || ('Request failed (' + r.status + ')'), 'err');
   }
-  const fmtMoney = (amount, currency) => currency === 'NGN'
-    ? '₦' + Number(amount).toLocaleString('en-NG')
-    : '$' + Number(amount).toLocaleString('en-US');
+  const fmtMoney = (amount, currency) => {
+    const sym = { NGN: '₦', USD: '$', EUR: '€', GBP: '£' }[currency] || (currency + ' ');
+    return sym + Number(amount).toLocaleString('en-US');
+  };
+  /* Attribution + privacy-first funnel events (aggregate server counts,
+     no third-party tracker, no fingerprint). ?ref=BX-XXXXXX and
+     ?utm_source=... are remembered locally for register/order/waitlist. */
+  function attribution() {
+    try {
+      const q = new URLSearchParams(location.search);
+      const ref = (q.get('ref') || '').toUpperCase();
+      if (/^BX-[A-Z0-9]{6}$/.test(ref)) localStorage.setItem('sev_ref', ref);
+      const src = (q.get('utm_source') || q.get('source') || '').toLowerCase();
+      if (/^[a-z0-9][a-z0-9_-]{0,39}$/.test(src)) localStorage.setItem('sev_source', src);
+      return { ref: localStorage.getItem('sev_ref') || null, source: localStorage.getItem('sev_source') || null };
+    } catch { return { ref: null, source: null }; }
+  }
+  function track(name) {
+    try {
+      const a = attribution();
+      fetch('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, source: a.source }), keepalive: true }).catch(() => {});
+    } catch { /* analytics must never break the page */ }
+  }
+  async function copyText(text, btn) {
+    try { await navigator.clipboard.writeText(text); if (btn) { const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = o; }, 1500); } }
+    catch { if (btn) btn.textContent = 'Copy failed — long-press to copy'; }
+  }
   const eyeSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
   const eyeOffSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.2A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 3.9M6.6 6.9C3.4 8.8 2 12 2 12s3.5 7 10 7c1.5 0 2.9-.4 4.1-1"/><path d="M9.9 9.9a3 3 0 1 0 4.2 4.2"/></svg>';
   function addPasswordToggles(root = document) {
@@ -356,5 +381,5 @@ window.SEV = (() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => enhanceColors());
   new MutationObserver(() => enhanceColors()).observe(document.documentElement, { childList: true, subtree: true });
 
-  return { esc, api, setColorValue, enhanceColors, populateTimeZones, allTimeZones, showMsg, handleError, setupMessage, fmtMoney, addPasswordToggles, initNav };
+  return { esc, api, setColorValue, enhanceColors, populateTimeZones, allTimeZones, showMsg, handleError, setupMessage, fmtMoney, addPasswordToggles, initNav, track, attribution, copyText };
 })();

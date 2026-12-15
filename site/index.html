@@ -6,6 +6,19 @@
 <meta name="theme-color" content="#0b0e14">
 <title>SEV Radar — Storyline, Engulfing, DOL Alerts</title>
 <meta name="description" content="SEV Radar scans for HTF storyline and CRT bias, breakout confirmation, engulfing zones, QM/SNRC entry models and draw-on-liquidity targets. Proof posted before the move.">
+<link rel="canonical" href="https://sev-radar.vercel.app/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SEV Radar">
+<meta property="og:title" content="SEV Radar — No storyline. No trade.">
+<meta property="og:description" content="Storyline/CRT bias, engulfing zones, QM/SNRC projection and DOL targets — proof posted in public before the move. Free basic chart, 7-day Radar trial, no card.">
+<meta property="og:url" content="https://sev-radar.vercel.app/">
+<meta property="og:image" content="https://sev-radar.vercel.app/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SEV Radar — No storyline. No trade.">
+<meta name="twitter:description" content="SEV charting + alerts with public proof. Free chart, 7-day trial, manual payment, no BVN ever.">
+<meta name="twitter:image" content="https://sev-radar.vercel.app/og.svg">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"SEV Radar","applicationCategory":"FinanceApplication","operatingSystem":"Web","url":"https://sev-radar.vercel.app/","author":{"@type":"Person","name":"Blxkhearted Xvn"},"description":"SEV structure charting and alerts: storyline/CRT bias, engulfing zones, QM/SNRC entry models, DOL targets, public proof log. Education only, not financial advice.","offers":[{"@type":"Offer","name":"Free","price":"0","priceCurrency":"USD"},{"@type":"Offer","name":"Radar monthly","price":"25","priceCurrency":"USD"},{"@type":"Offer","name":"Radar Pro monthly","price":"50","priceCurrency":"USD"}]}</script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -22,9 +35,10 @@
 <div class="cta">
 <a class="btn" href="/chart">Open free basic chart</a>
 <a class="btn ghost" href="#pricing">Compare Radar vs Pro</a>
+<a class="btn ghost" href="/login?mode=register" data-track="trial_click">Start 7-day free Radar trial</a>
 <a class="btn ghost" href="https://t.me/BlxkheartedSEV" target="_blank" rel="noopener">Public proof</a>
 </div>
-<p class="small">Bias and levels only. SEV Radar never places trades and never promises an outcome.</p>
+<p class="small">Bias and levels only. SEV Radar never places trades and never promises an outcome. Trial needs no card and never auto-renews.</p>
 <div class="feature-strip">
 <div><b>Free basic chart</b><span>Deriv + Binance, core timeframes, drawings, watchlist, alerts, journal basics, SEV Script, calendar and coach.</span></div>
 <div><b>Radar</b><span>All providers, compare, screener, depth, replay, multi-pane and templates.</span></div>
@@ -93,7 +107,7 @@ Bias correct. SL hit = trade done. Posted anyway.</pre>
 <h2>Pricing</h2>
 <p class="sub" id="pricing-note">Loading plans…</p>
 <div class="row" style="max-width:520px">
-<select id="currency"><option value="NGN">NGN (₦)</option><option value="USD">USD ($)</option></select>
+<select id="currency"><option value="NGN">NGN (₦ bank transfer)</option><option value="USD">USD ($ Grey)</option><option value="EUR">EUR (€ Grey)</option><option value="GBP">GBP (£ Grey)</option></select>
 <select id="billing"><option value="monthly">Monthly</option><option value="quarterly">Quarterly (better value)</option></select>
 </div>
 <div class="grid" id="plans"></div>
@@ -103,9 +117,27 @@ Bias correct. SL hit = trade done. Posted anyway.</pre>
 <section id="waitlist">
 <h2>Waitlist</h2>
 <p class="sub">Leave an email or Telegram handle. <span id="wlcount"></span></p>
-<form id="wl"><input id="contact" placeholder="email or @telegram" required autocomplete="email">
+<form id="wl"><div class="row" style="max-width:640px"><input id="contact" placeholder="email or @telegram" required autocomplete="email">
+<select id="wl-interest" aria-label="Interested in"><option value="unsure">Interested in…</option><option value="trial">7-day free trial</option><option value="radar">Radar</option><option value="pro">Radar Pro</option><option value="free">Free chart / proof only</option></select></div>
 <button class="btn" type="submit">Join waitlist</button>
 <p class="small" id="wlmsg"></p></form>
+</section>
+
+<section id="faq">
+<h2>Before you pay — straight answers</h2>
+<div class="grid">
+<div class="card"><h3>Is the performance proven?</h3><p>Not yet, and we say so. The journal sample is below the 30-alert proof gate, the first backtest was negative, and no win rate is quoted until the sample supports one. You are paying for chart tools, alerts and journal access — judge the public proof log first, or use the free trial.</p></div>
+<div class="card"><h3>How does payment work?</h3><p>No card checkout. Create an order, transfer the exact amount (NGN bank, or Grey USD/EUR/GBP) using your order reference as narration, submit proof, and admin verifies against the actual statement — usually within 24h. <strong>We never ask for BVN or card details.</strong></p></div>
+<div class="card"><h3>Does it auto-renew?</h3><p>No. There is no card on file and nothing auto-charges. When access expires it expires (3-day grace). Renewing early stacks onto your remaining time, so you never lose paid days.</p></div>
+<div class="card"><h3>Free trial?</h3><p>7 days of Radar, once per account, no card. It simply expires — buy only if the tools earn it.</p></div>
+<div class="card"><h3>Referrals?</h3><p>Every account gets a BX referral link on the dashboard. When someone who registered with your link makes their first verified payment, you both get +7 days. No cash, no self-referral.</p></div>
+<div class="card"><h3>Refunds?</h3><p>If we cannot activate a verified payment, you get your money back. Once access is activated and used, payments are final — that is exactly why the free chart, public proof and trial exist first.</p></div>
+</div>
+<p class="small">Share SEV Radar:
+<a href="https://t.me/share/url?url=https%3A%2F%2Fsev-radar.vercel.app%2F&text=SEV%20Radar%20%E2%80%94%20no%20storyline%2C%20no%20trade.%20Public%20proof%2C%20free%20chart." target="_blank" rel="noopener" data-track="share_click">Telegram</a> ·
+<a href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fsev-radar.vercel.app%2F&text=SEV%20Radar%20%E2%80%94%20no%20storyline%2C%20no%20trade.%20Public%20proof%2C%20free%20chart." target="_blank" rel="noopener" data-track="share_click">X</a> ·
+<a href="https://wa.me/?text=SEV%20Radar%20%E2%80%94%20no%20storyline%2C%20no%20trade.%20https%3A%2F%2Fsev-radar.vercel.app%2F" target="_blank" rel="noopener" data-track="share_click">WhatsApp</a>
+· BX</p>
 </section>
 </main>
 

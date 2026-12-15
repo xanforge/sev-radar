@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0b0e14">
-<title>Dashboard — SEV Radar</title><link rel="stylesheet" href="/style.css"></head>
+<title>Dashboard — SEV Radar</title><meta name="robots" content="noindex"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"></head>
 <body>
 <header><div class="wrap"><nav><div class="logo">SEV<span>●</span>RADAR</div>
 <div class="links"><a href="/">Home</a><a href="/chart">Chart</a><a href="/#pricing">Pricing</a><a href="/admin" id="admin-link" style="display:none">Admin</a><a href="#" id="logout">Log out</a></div></nav></div></header>
@@ -15,13 +15,27 @@
 </div>
 </section>
 
+<section id="trial-section" style="display:none">
+<h2>7-day free Radar trial</h2>
+<p class="sub">Full Radar for 7 days, once per account. No card, no auto-renew — it simply expires unless you buy. Judge it against the public proof log.</p>
+<button class="btn" id="start-trial">Start free trial</button>
+</section>
+
+<section id="referral-section">
+<h2>Referral — +7 days each</h2>
+<p class="sub" id="referral-rule">Loading your referral link…</p>
+<div class="row" style="max-width:640px"><input id="referral-link" readonly value="">
+<button class="btn ghost" id="copy-referral" style="flex:0 0 auto">Copy link</button></div>
+<p class="small" id="referral-stats"></p>
+</section>
+
 <section id="buy-section">
 <h2>Buy / renew</h2>
 <p class="sub">Manual verification only: create an order, transfer the exact amount using the order reference as narration, then submit proof. Admin verifies against the bank/Grey statement and activates you. No card checkout, never BVN.</p>
 <div class="row" style="max-width:760px">
 <select id="plan"><option value="radar">Radar</option><option value="pro">Radar Pro</option></select>
 <select id="billing"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select>
-<select id="currency"><option value="NGN">NGN (₦ bank transfer)</option><option value="USD">USD (Grey)</option></select>
+<select id="currency"><option value="NGN">NGN (₦ bank transfer)</option><option value="USD">USD ($ Grey)</option><option value="EUR">EUR (€ Grey)</option><option value="GBP">GBP (£ Grey)</option></select>
 </div>
 <p class="small" id="price-preview"></p>
 <button class="btn" id="create-order">Create order</button>
