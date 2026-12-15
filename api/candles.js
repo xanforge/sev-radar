@@ -61,11 +61,11 @@ const PROVIDERS = {
   bybit: { label: 'Bybit', quote: 'USDT', volume: true, delta: false,
     note: 'Spot USDT. Public endpoint may be region-restricted (403).' },
   stooq: { label: 'Stooq', quote: 'public delayed', volume: true, delta: false,
-    note: 'Public delayed forex/metals/indices/commodity futures CSV feed.' },
+    note: 'Public delayed forex/metals/indices/commodity futures CSV feed. Optional STOOQ_API_KEY (free captcha-issued key) avoids CSV 403s.' },
   oanda: { label: 'OANDA', quote: 'broker feed', volume: true, delta: false,
     note: 'OANDA v20 REST. Needs OANDA_API_TOKEN (practice or live account token).' },
   saxo: { label: 'Saxo', quote: 'broker feed', volume: false, delta: false,
-    note: 'Saxo OpenAPI. Needs SAXO_ACCESS_TOKEN (SIM 24h or OAuth live token).' },
+    note: 'Saxo OpenAPI. Needs SAXO_ACCESS_TOKEN (SIM 24h) or SAXO_APP_KEY+SAXO_APP_SECRET+SAXO_REFRESH_TOKEN (OAuth).' },
   forexcom: { label: 'FOREX.com', quote: 'broker feed', volume: false, delta: false,
     note: 'FOREX.com/StoneX CIAPI. Needs FOREXCOM_USERNAME/PASSWORD/APP_KEY.' },
   pepperstone: { label: 'Pepperstone (cTrader)', quote: 'broker feed', volume: true, delta: false,
@@ -482,11 +482,15 @@ function parseStooqCsv(text) {
       volume: idx('volume') >= 0 ? Number(r[idx('volume')]) || 0 : 0 };
   }));
 }
-async function fetchStooq(symbol, tf, limit) {
+async function fetchStooq(symbol, tf, limit, env = {}) {
   // Stooq intervals: 5 = 5-minute intraday, d = daily, w = weekly.
   const base = tf === 'W1' ? 'w' : (TF_SECONDS[tf] >= 86400 ? 'd' : '5');
+  const qs = new URLSearchParams({ s: symbol, i: base });
+  // Stooq's free captcha-issued key: appended as &apikey=... per its own
+  // get_apikey instructions. Without it CSV downloads may return 403.
+  if (env.STOOQ_API_KEY) qs.set('apikey', env.STOOQ_API_KEY);
   const res = await fetch(
-    `https://stooq.com/q/d/l/?s=${encodeURIComponent(symbol)}&i=${base}`,
+    `https://stooq.com/q/d/l/?${qs}`,
     { signal: AbortSignal.timeout(15000),
       headers: { 'user-agent': 'SEV-Radar/1.0' } });
   if (!res.ok) throw new Error(`Stooq HTTP ${res.status}`);
@@ -537,12 +541,34 @@ function parseSaxoCandles(raw) {
     volume: Number(c.Volume) || 0,
   })));
 }
+let saxoTokenCache = { token: null, expiresAt: 0 };
+async function saxoAccessToken(env) {
+  if (env.SAXO_ACCESS_TOKEN) return env.SAXO_ACCESS_TOKEN;
+  needEnv(env, ['SAXO_APP_KEY', 'SAXO_APP_SECRET', 'SAXO_REFRESH_TOKEN']);
+  if (saxoTokenCache.token && Date.now() < saxoTokenCache.expiresAt) {
+    return saxoTokenCache.token;
+  }
+  const authHost = env.SAXO_ENV === 'live'
+    ? 'https://live.logonvalidation.net' : 'https://sim.logonvalidation.net';
+  const basic = Buffer.from(
+    `${env.SAXO_APP_KEY}:${env.SAXO_APP_SECRET}`).toString('base64');
+  const data = await fetchJson(`${authHost}/token`, 'Saxo token', {
+    method: 'POST',
+    headers: { authorization: `Basic ${basic}`,
+      'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'refresh_token',
+      refresh_token: env.SAXO_REFRESH_TOKEN }).toString(),
+  });
+  if (!data || !data.access_token) throw new Error('Saxo: token refresh failed');
+  saxoTokenCache = { token: data.access_token,
+    expiresAt: Date.now() + Math.max(60, (Number(data.expires_in) || 1200) - 60) * 1000 };
+  return saxoTokenCache.token;
+}
 async function fetchSaxo(symbol, tf, limit, env) {
-  needEnv(env, ['SAXO_ACCESS_TOKEN']);
   const host = env.SAXO_ENV === 'live'
     ? 'https://gateway.saxobank.com/openapi'
     : 'https://gateway.saxobank.com/sim/openapi';
-  const headers = { authorization: `Bearer ${env.SAXO_ACCESS_TOKEN}` };
+  const headers = { authorization: `Bearer ${await saxoAccessToken(env)}` };
   const search = await fetchJson(
     `${host}/ref/v1/instruments?Keywords=${encodeURIComponent(symbol)}` +
     '&AssetTypes=FxSpot,CfdOnIndex,CfdOnFutures,CfdOnStock,ContractFutures',
@@ -1007,6 +1033,7 @@ module.exports.fetchDepth = fetchDepth;
 module.exports.fetchTrades = fetchTrades;
 module.exports.fetchFunding = fetchFunding;
 module.exports.parseStooqCsv = parseStooqCsv;
+module.exports.saxoAccessToken = saxoAccessToken;
 module.exports.parseOandaCandles = parseOandaCandles;
 module.exports.parseSaxoCandles = parseSaxoCandles;
 module.exports.parseForexcomBars = parseForexcomBars;

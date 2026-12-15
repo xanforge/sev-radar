@@ -86,3 +86,12 @@ test('stay-in-drawing defaults off (auto-return crosshair) and sanitizes', () =>
   assert.strictEqual(E.sanitizeChartSettings({ stayInDrawing: 'yes' }).stayInDrawing, true);
   assert.strictEqual(E.sanitizeChartSettings({ providerFilter: 'oanda' }).providerFilter, 'oanda');
 });
+
+test('stooq api key + saxo oauth refresh wiring present', async () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'api/candles.js'), 'utf8');
+  assert.ok(src.includes("qs.set('apikey', env.STOOQ_API_KEY)"));
+  assert.ok(src.includes("grant_type: 'refresh_token'"));
+  assert.strictEqual(await candlesApi.saxoAccessToken({ SAXO_ACCESS_TOKEN: 'x' }), 'x');
+  await assert.rejects(() => candlesApi.saxoAccessToken({}),
+    (e) => e.code === 'setup_required' && e.missing.includes('SAXO_REFRESH_TOKEN'));
+});
