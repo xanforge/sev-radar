@@ -371,12 +371,16 @@ def detect_storyline(htf: list[Candle], lookback: int = 30) -> tuple[Optional[st
 
 
 def detect_breakout(ltf: list[Candle], direction: str, lookback: int = 15,
-                    search: int = 6) -> tuple[bool, list[str], Optional[float]]:
+                    search: int = 12):
     """One TF lower: body close beyond structure. Wicks ignored.
-    Searches the last `search` candles: the breakout that confirms a
-    storyline may have closed a few bars ago, price may now be returning."""
+    Collects breakouts in the last `search` candles and picks the
+    displacement candle with the furthest origin line — a later minor
+    break near price must not replace the real SNRC1 broken level
+    (EURGBP 2026-12-17: origin 0.83867, not 0.83646). Returns
+    (confirmed, reasons, structure_level, origin_line, origin_wick)."""
     if len(ltf) < 6:
-        return False, [], None
+        return False, [], None, None, None
+    candidates = []
     for i in range(len(ltf) - 1, max(5, len(ltf) - 1 - search), -1):
         window = ltf[max(0, i - lookback):i]
         cur = ltf[i]
@@ -385,12 +389,22 @@ def detect_breakout(ltf: list[Candle], direction: str, lookback: int = 15,
         if direction == "sell":
             level = min(c.low for c in window[-8:])
             if cur.close < level and cur.bearish:
-                return True, [f"External breakout: body close {cur.close:.2f} below structure {level:.2f} (wicks ignored){suffix}"], level
+                origin = max(cur.open, cur.close)
+                candidates.append((origin, True,
+                    [f"External breakout: body close {cur.close:.5g} below structure {level:.5g} (wicks ignored){suffix}"],
+                    level, origin, cur.high))
         if direction == "buy":
             level = max(c.high for c in window[-8:])
             if cur.close > level and cur.bullish:
-                return True, [f"External breakout: body close {cur.close:.2f} above structure {level:.2f} (wicks ignored){suffix}"], level
-    return False, [], None
+                origin = min(cur.open, cur.close)
+                candidates.append((-origin, True,
+                    [f"External breakout: body close {cur.close:.5g} above structure {level:.5g} (wicks ignored){suffix}"],
+                    level, origin, cur.low))
+    if not candidates:
+        return False, [], None, None, None
+    candidates.sort(key=lambda c: c[0], reverse=True)
+    _, confirmed, reasons, level, origin, wick = candidates[0]
+    return confirmed, reasons, level, origin, wick
 
 
 def detect_engulfing(candles: list[Candle], direction: str) -> tuple[Optional[list[float]], list[str]]:
@@ -414,39 +428,180 @@ def detect_engulfing(candles: list[Candle], direction: str) -> tuple[Optional[li
 
 
 def detect_qm(ltf: list[Candle], direction: str) -> tuple[Optional[float], Optional[float], list[str]]:
-    """Approximate QM: higher-high then lower-low (sell) -> entry at left-shoulder
-    level, SL beyond the head/shoulder wick. Mirror for buy."""
-    highs, lows = swings(ltf, 2, 2)
-    if direction == "sell" and len(highs) >= 2 and len(lows) >= 1:
-        (i1, h1), (i2, h2) = highs[-2], highs[-1]
-        prior_low = min((p for i, p in lows if i < i2), default=None)
-        later_low = min((c.low for c in ltf[i2 + 1:]), default=None)
-        if h2 > h1 and prior_low is not None and later_low is not None and later_low < prior_low:
-            entry = h1  # left shoulder level, a line not a zone
-            sl = h2
-            return entry, sl, [f"QM (sell): HH {h2:.2f} then LL {later_low:.2f}, left-shoulder entry {entry:.2f}, SL beyond wick {sl:.2f}"]
-    if direction == "buy" and len(lows) >= 2 and len(highs) >= 1:
-        (i1, l1), (i2, l2) = lows[-2], lows[-1]
-        prior_high = max((p for i, p in highs if i < i2), default=None)
-        later_high = max((c.high for c in ltf[i2 + 1:]), default=None)
-        if l2 < l1 and prior_high is not None and later_high is not None and later_high > prior_high:
-            entry = l1
-            sl = l2
-            return entry, sl, [f"QM (buy): LL {l2:.2f} then HH, left-shoulder entry {entry:.2f}, SL beyond wick {sl:.2f}"]
-    return None, None, []
-
-
-def detect_snrc1(ltf: list[Candle], direction: str, breakout_level: Optional[float]):
-    """SNRC1: limit on return to the broken level, SL beyond the wick."""
-    if breakout_level is None or len(ltf) < 4:
+    """QM entry = the specific left-shoulder LINE (body extreme of the
+    shoulder candle), SL just beyond that shoulder's wick — never a
+    lower minor swing / OC / current-price level (user corrections:
+    XAUUSD 2026-12-14, EURGBP 2026-12-17 entry 0.83867/SL 0.83886, not
+    the scanner's 0.83638 near price). Searches all recent swing pairs,
+    not only the last two minor swings, and requires a genuine retest:
+    entry must sit at least 0.35 ATR on the return side of current
+    price, otherwise it is chasing, not a limit."""
+    if len(ltf) < 8:
         return None, None, []
+    highs, lows = swings(ltf, 2, 2)
     a = atr(ltf) or ltf[-1].range
-    buffer = max(a * 0.15, abs(breakout_level) * 0.0002)
+    last_close = ltf[-1].close
+    buffer = max(a * 0.02, abs(last_close) * 0.00002)
+    candidates = []
     if direction == "sell":
-        sl = breakout_level + buffer + max(c.upper_wick for c in ltf[-5:])
-        return breakout_level, sl, [f"SNRC1 (sell): limit on return to broken level {breakout_level:.2f}, SL beyond wick {sl:.2f}"]
-    sl = breakout_level - buffer - max(c.lower_wick for c in ltf[-5:])
-    return breakout_level, sl, [f"SNRC1 (buy): limit on return to broken level {breakout_level:.2f}, SL beyond wick {sl:.2f}"]
+        for i1, h1 in highs:
+            shoulder = ltf[i1]
+            entry = max(shoulder.open, shoulder.close)  # solid line
+            sl = shoulder.high + buffer                 # beyond wick
+            if not (last_close + 0.35 * a <= entry <= last_close + 4 * a):
+                continue
+            for i2, h2 in highs:
+                if i2 <= i1 or h2 <= h1:
+                    continue
+                prior_low = min((p for i, p in lows if i1 < i < i2),
+                                default=None)
+                later = ltf[i2 + 1:]
+                if prior_low is None or not later:
+                    continue
+                later_low = min(c.low for c in later)
+                if later_low >= prior_low:
+                    continue  # no LL break after the head yet
+                if max(c.close for c in later) >= entry:
+                    continue  # body already returned through entry: consumed
+                candidates.append((entry, i2, entry, sl, h2, later_low))
+    elif direction == "buy":
+        for i1, l1 in lows:
+            shoulder = ltf[i1]
+            entry = min(shoulder.open, shoulder.close)
+            sl = shoulder.low - buffer
+            if not (last_close - 4 * a <= entry <= last_close - 0.35 * a):
+                continue
+            for i2, l2 in lows:
+                if i2 <= i1 or l2 >= l1:
+                    continue
+                prior_high = max((p for i, p in highs if i1 < i < i2),
+                                 default=None)
+                later = ltf[i2 + 1:]
+                if prior_high is None or not later:
+                    continue
+                later_high = max(c.high for c in later)
+                if later_high <= prior_high:
+                    continue
+                if min(c.close for c in later) <= entry:
+                    continue
+                candidates.append((-entry, i2, entry, sl, l2, later_high))
+    if not candidates:
+        return None, None, []
+    # Prefer the furthest valid left-shoulder/key level on the retest
+    # side (highest sell entry / lowest buy entry), then most recent head.
+    candidates.sort(key=lambda c: (c[0], c[1]), reverse=True)
+    _, _, entry, sl, head, extreme = candidates[0]
+    return entry, sl, [f"QM ({direction}): left-shoulder line entry "
+                       f"{entry:.5g}, SL beyond shoulder wick {sl:.5g} "
+                       f"(head {head:.5g}, displacement to {extreme:.5g}); "
+                       f"limit on return, not current price"]
+
+
+def detect_snrc1(ltf: list[Candle], direction: str, breakout_level: Optional[float],
+                 origin_level: Optional[float] = None,
+                 origin_wick: Optional[float] = None,
+                 reference_atr: Optional[float] = None):
+    """SNRC1: limit on return to the broken level, SL beyond the wick.
+    The broken level is the breakout candle's origin body line — the
+    level price broke FROM (EURGBP 2026-12-17: entry 0.83867, SL
+    0.83886) — NOT the lower structure/current-price level it broke
+    through (scanner's wrong 0.83638 QM / 0.83646). Anti-chase: a
+    level at current price is not a retest limit."""
+    entry = origin_level if origin_level is not None else breakout_level
+    if entry is None or len(ltf) < 4:
+        return None, None, []
+    a = reference_atr or atr(ltf) or ltf[-1].range
+    last_close = ltf[-1].close
+    if direction == "sell" and not (last_close + 0.35 * a <= entry <= last_close + 4 * a):
+        return None, None, [f"SNRC1 rejected: broken level {entry:.5g} "
+                            f"is at/too far from current price "
+                            f"{last_close:.5g} (chasing, no retest)"]
+    if direction == "buy" and not (last_close - 4 * a <= entry <= last_close - 0.35 * a):
+        return None, None, [f"SNRC1 rejected: broken level {entry:.5g} "
+                            f"is at/too far from current price "
+                            f"{last_close:.5g} (chasing, no retest)"]
+    buffer = max(a * 0.02, abs(entry) * 0.00002)
+    if direction == "sell":
+        sl = (origin_wick + buffer) if origin_wick is not None else \
+            entry + max(a * 0.15, abs(entry) * 0.0002) + max(c.upper_wick for c in ltf[-5:])
+        return entry, sl, [f"SNRC1 (sell): limit on return to broken level {entry:.5g}, SL beyond wick {sl:.5g}"]
+    sl = (origin_wick - buffer) if origin_wick is not None else \
+        entry - max(a * 0.15, abs(entry) * 0.0002) - max(c.lower_wick for c in ltf[-5:])
+    return entry, sl, [f"SNRC1 (buy): limit on return to broken level {entry:.5g}, SL beyond wick {sl:.5g}"]
+
+
+def detect_snrc1_displacement(ltf, mtf, direction, body_mult=3.0):
+    """SNRC1 from the displacement candle itself: a large body-close
+    break whose origin body line is the broken level to return to,
+    even if it printed many bars ago (EURGBP 0.83867). Level must be
+    unconsumed (no later body close through it) and within retest
+    range of current price."""
+    if len(ltf) < 12:
+        return None, None, []
+    ref = atr(mtf) if mtf else atr(ltf)
+    a = atr(ltf) or ref
+    last_close = ltf[-1].close
+    buffer = max(ref * 0.02, abs(last_close) * 0.00002)
+    candidates = []
+    for i in range(max(8, len(ltf) - 80), len(ltf)):
+        cur = ltf[i]
+        if direction == "sell" and cur.bearish and cur.body >= body_mult * a:
+            origin = max(cur.open, cur.close)
+            prior_low = min(c.low for c in ltf[i - 3:i])
+            if cur.close >= prior_low:
+                continue
+            if not (last_close + 0.35 * ref <= origin <= last_close + 2.5 * ref):
+                continue
+            if any(c.close >= origin for c in ltf[i + 1:]):
+                continue
+            candidates.append((origin, origin, cur.high + buffer))
+        if direction == "buy" and cur.bullish and cur.body >= body_mult * a:
+            origin = min(cur.open, cur.close)
+            prior_high = max(c.high for c in ltf[i - 3:i])
+            if cur.close <= prior_high:
+                continue
+            if not (last_close - 2.5 * ref <= origin <= last_close - 0.35 * ref):
+                continue
+            if any(c.close <= origin for c in ltf[i + 1:]):
+                continue
+            candidates.append((-origin, origin, cur.low - buffer))
+    if not candidates:
+        return None, None, []
+    candidates.sort(key=lambda c: c[0], reverse=True)
+    _, entry, sl = candidates[0]
+    return entry, sl, [f"SNRC1 ({direction}): limit on return to broken level {entry:.5g}, SL beyond wick {sl:.5g} (displacement origin)"]
+
+
+def select_entry(ltf, mtf, direction, bo_level, bo_origin=None, bo_wick=None):
+    """Choose QM vs SNRC1 by furthest valid retest level (sell: highest
+    entry, buy: lowest), labelling the model that actually produced
+    it. A minor QM swing near price must not pre-empt or mislabel a
+    genuine SNRC1 return-to-broken-level (EURGBP 2026-12-17).
+    Returns (entry, sl, model, reasons, score_points)."""
+    candidates = []
+    notes = []
+    q_entry, q_sl, q_reasons = detect_qm(ltf, direction)
+    if q_entry is not None:
+        candidates.append((q_entry, q_sl, "QM", q_reasons, 15))
+    s_entry, s_sl, s_reasons = detect_snrc1(
+        ltf, direction, bo_level, origin_level=bo_origin,
+        origin_wick=bo_wick, reference_atr=atr(mtf) if mtf else None)
+    if s_entry is not None:
+        candidates.append((s_entry, s_sl, "SNRC1", s_reasons, 12))
+    elif s_reasons:
+        notes += s_reasons
+    for series, mult in ((ltf, 3.0), (mtf, 1.2)):
+        d_entry, d_sl, d_reasons = detect_snrc1_displacement(
+            series, mtf, direction, body_mult=mult)
+        if d_entry is not None:
+            candidates.append((d_entry, d_sl, "SNRC1", d_reasons, 12))
+    if not candidates:
+        return None, None, None, notes, 0
+    # Furthest retest wins; SNRC1 wins ties (same level = broken level).
+    candidates.sort(key=lambda c: (c[0] if direction == "sell" else -c[0],
+                                   c[2] == "SNRC1"), reverse=True)
+    entry, sl, model, reasons, pts = candidates[0]
+    return entry, sl, model, notes + reasons, pts
 
 
 def detect_msnr_entry(ltf: list[Candle], direction: str,
@@ -804,7 +959,7 @@ def scan(symbol: str, htf: list[Candle], mtf: list[Candle], ltf: list[Candle],
                     f"{lvl.kind} {lvl.side} ({lvl.price:.5g}, {lvl.uses} use(s) "
                     f"consumed) — treat with caution")
 
-    confirmed, bo_reasons, bo_level = detect_breakout(mtf, direction)
+    confirmed, bo_reasons, bo_level, bo_origin, bo_wick = detect_breakout(mtf, direction)
     if not confirmed:
         return Signal(symbol, chain, direction, method, "no-trade", score,
                       reasons + ["Bias only: no external body-close breakout "
@@ -822,21 +977,17 @@ def scan(symbol: str, htf: list[Candle], mtf: list[Candle], ltf: list[Candle],
     else:
         reasons.append("No aligned engulfing zone on breakout TF yet (watch).")
 
-    # Entry model: QM (apex/left-shoulder) first, SNRC1 next, then
-    # GAP/SBR/RBS MSNR confirmation models (grade B cap).
+    # Entry model: furthest valid retest of QM vs SNRC1, correctly
+    # labelled, then GAP/SBR/RBS MSNR confirmation (grade B cap).
     ltf_levels = detect_msnr_levels(ltf)
-    entry, sl, qm_reasons = detect_qm(ltf, direction)
-    model = "QM" if entry is not None else None
+    entry, sl, model, entry_reasons, entry_pts = select_entry(
+        ltf, mtf, direction, bo_level, bo_origin, bo_wick)
     entry_level = None
     if entry is not None:
-        reasons += qm_reasons
-        score += 15
-    else:
-        entry, sl, snrc_reasons = detect_snrc1(ltf, direction, bo_level)
-        if entry is not None:
-            model = "SNRC1"
-            reasons += snrc_reasons
-            score += 12
+        reasons += entry_reasons
+        score += entry_pts
+    elif entry_reasons:
+        reasons += entry_reasons
     if entry is None:
         entry, sl, model, entry_level, msnr_reasons = detect_msnr_entry(
             ltf, direction, ltf_levels)

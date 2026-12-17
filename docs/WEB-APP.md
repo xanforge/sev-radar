@@ -198,3 +198,19 @@ and honest gaps in `docs/FEATURES.md`. New store collections
 `copyFollows`) live in the same single-document DB; old documents gain
 them lazily. Cron: `/api/cron/alerts` daily 03:15 UTC backstop
 (Hobby daily limit) — external scheduler for minute-level checks.
+
+## SEV Radar Everywhere — installable PWA (2026-12-17)
+- Installable app for iOS, Windows, Linux and Android: `site/manifest.webmanifest`
+  (standalone, maskable+any 192/512 icons, screenshots, shortcuts), iOS
+  apple-touch icons/meta/splash screens, `site/pwa.js` (beforeinstallprompt
+  capture with dismissible banner remembered 14 days, iOS Safari Add to Home
+  Screen guidance, honest offline banner), `site/sw.js` (network-first
+  navigations, stale-while-revalidate static, `/api/*` network-only — prices
+  never cached), `site/offline.html`, install page at `/download`.
+- Honest positioning: installable web app, not a native App Store/Store app.
+  Phase 2 if wanted: Apple Developer ($99/yr) native iOS, signed Windows
+  installer (code-signing), Linux AppImage/Tauri wrapper.
+- Assets regenerable via `scripts/generate-pwa-assets.py`; tests in
+  `tests-web/pwa.test.js`. Deployed production 2026-12-17 (66 files, full-file
+  pattern above, chart-app split loader preserved) and verified live:
+  `/download`, manifest, `/sw.js`, icons, chart and `/api/plans` all 200.

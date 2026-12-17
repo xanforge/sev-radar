@@ -99,7 +99,15 @@
     document.getElementById('price-preview').textContent = `Launch price: ${fmtMoney(p.prices[b][cur], cur)} / ${b === 'monthly' ? 'month' : 'quarter'}`;
   };
   const pr = await api('/api/plans');
-  if (pr.ok) { plans = pr.data.plans; preview(); }
+  let squadConfigured = false;
+  if (pr.ok) { plans = pr.data.plans; squadConfigured = !!pr.data.squadConfigured; preview(); }
+  // Squad hosted-checkout callback: verify server-side before trusting it.
+  if (params.get('squad_ref')) {
+    const vr = await api('/api/payments/squad/verify', { method: 'POST', body: { reference: params.get('squad_ref') } });
+    if (vr.ok && vr.data.paid) { showMsg(msg, 'Squad payment verified — subscription active. Reloading…', 'ok'); setTimeout(() => location.href = '/dashboard', 1200); }
+    else if (vr.ok) showMsg(msg, vr.data.note || 'Payment not confirmed yet — do not pay twice.', 'warn');
+    else handleError(msg, vr);
+  }
   ['plan', 'billing', 'currency'].forEach(id => document.getElementById(id).addEventListener('change', preview));
 
   const loadOrders = async () => {
@@ -109,9 +117,13 @@
     if (!r.data.orders.length) { el.innerHTML = '<p class="small">No orders yet.</p>'; return; }
     el.innerHTML = r.data.orders.map(o => `
       <div class="card" style="margin:10px 0"><strong>${esc(o.reference)}</strong> · ${esc(o.plan)} ${esc(o.billing)} ·
-      ${fmtMoney(o.amount, o.currency)} · <span class="pill wait">${esc(o.status)}</span>
+      ${fmtMoney(o.amount, o.currency)} · <span class="pill wait">${esc(o.checkoutState || o.status)}</span>
       <span class="small">${esc(new Date(o.createdAt).toLocaleString())}</span>
+      <p><a class="btn ghost" href="${esc(o.checkoutPath || ('/checkout/' + o.id))}">${o.receiptAvailable ? 'View receipt' : 'Open checkout'}</a></p>
       ${o.reviewNote ? `<p class="small">Admin note: ${esc(o.reviewNote)}</p>` : ''}
+      ${['awaiting_payment', 'awaiting_payment_details'].includes(o.status) && o.currency === 'NGN' ? `
+      <p><button class="btn squad-pay" data-id="${esc(o.id)}" ${squadConfigured ? '' : 'disabled'}>Pay with Squad (card / transfer / USSD)</button>
+      <span class="small">${squadConfigured ? 'Hosted checkout; access activates after server-side verification. Education only, no profit promises.' : 'Squad checkout not configured yet — use bank transfer + proof below.'}</span></p>` : ''}
       ${['awaiting_payment', 'awaiting_payment_details', 'proof_submitted'].includes(o.status) ? `
       <form class="proof-form" data-id="${esc(o.id)}">
         <div class="row">
@@ -127,6 +139,12 @@
         <p class="small">Never enter BVN or card details here.</p>
       </form>` : ''}
       </div>`).join('');
+    el.querySelectorAll('.squad-pay').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      const r2 = await api('/api/orders/' + b.dataset.id + '/squad-checkout', { method: 'POST', body: {} });
+      if (r2.ok && r2.data.checkoutUrl) { location.href = r2.data.checkoutUrl; }
+      else { b.disabled = false; handleError(msg, r2); }
+    });
     el.querySelectorAll('.proof-form').forEach(f => f.addEventListener('submit', async e => {
       e.preventDefault();
       const fd = new FormData(f);
@@ -165,7 +183,7 @@
         ? fields.map(([k, v]) => `${esc(k)}: <code>${esc(v)}</code> <button class="btn ghost" data-copy="${esc(v)}" style="padding:2px 10px">Copy</button>`).join('<br>') +
           `<br>${esc(i.note)}<br><strong>Safety:</strong> only pay the details shown here for this order. We never ask for BVN, card details or payment to a personal chat.`
         : esc(i.note)}
-      <br>${esc(r.data.next)}</div>`;
+      <br>${esc(r.data.next)}<br><a class="btn" href="${esc(r.data.checkoutPath || ('/checkout/' + o.id))}">Open SEV Radar checkout</a></div>`;
     el.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copyText(b.dataset.copy, b));
     loadOrders();
   };

@@ -46,3 +46,11 @@ th,td{white-space:normal;min-width:130px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
 .password-wrap{position:relative;display:block}.password-wrap input{padding-right:52px}.password-eye{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:999px;background:transparent;color:var(--muted);cursor:pointer}.password-eye:hover{color:var(--text);background:rgba(255,255,255,.06)}
+
+/* Branded checkout */
+.checkout-shell{max-width:980px}
+.checkout-grid{display:grid;grid-template-columns:1fr 1.15fr;gap:15px;align-items:start}
+.method-box{border:1px solid var(--line-soft);border-radius:15px;padding:16px;margin:12px 0;background:rgba(9,13,20,.45)}
+.method-box .btn{margin-top:10px}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none}
+@media(max-width:820px){.checkout-grid{grid-template-columns:1fr}}

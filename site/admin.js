@@ -34,6 +34,23 @@
       <p class="small">Pending order value: ${esc(moneyMap(d.pendingValue))} · Verified orders: ${esc(d.verifiedOrders ?? 0)}/${esc(d.ordersTotal)}</p></div>
       <div class="card"><h3>Orders by status</h3><table><tbody>${rows(d.ordersByStatus)}</tbody></table>
       <p class="small">Active by plan: ${esc(Object.entries(d.activeByPlan || {}).map(([k, v]) => k + ' ' + v).join(' · ') || '—')}</p></div>
+      <div class="card"><h3>Checkout by method</h3><table><tbody>
+      <tr><td>Selar orders (all / verified)</td><td>${esc(d.ordersByMethod?.selar ?? 0)} / ${esc(d.verifiedByMethod?.selar ?? 0)}</td></tr>
+      <tr><td>Squad orders (all / verified)</td><td>${esc(d.ordersByMethod?.squad ?? 0)} / ${esc(d.verifiedByMethod?.squad ?? 0)}</td></tr>
+      <tr><td>Manual/Grey orders (all / verified)</td><td>${esc(d.ordersByMethod?.manual ?? 0)} / ${esc(d.verifiedByMethod?.manual ?? 0)}</td></tr>
+      ${rows(d.ordersByCheckoutState)}
+      </tbody></table>
+      <p class="small">Buyer states: pending · processing/verifying · paid · failed · expired.</p></div>
+      <div class="card"><h3>NGN revenue (verified)</h3><table><tbody>
+      <tr><td>Gross NGN</td><td>${esc(fmtMoney(d.ngn?.gross ?? 0, 'NGN'))}</td></tr>
+      <tr><td>via Selar</td><td>${esc(fmtMoney(d.ngn?.selarGross ?? 0, 'NGN'))}</td></tr>
+      <tr><td>via Squad</td><td>${esc(fmtMoney(d.ngn?.squadGross ?? 0, 'NGN'))}</td></tr>
+      <tr><td>via manual/Grey</td><td>${esc(fmtMoney(d.ngn?.manualGross ?? 0, 'NGN'))}</td></tr>
+      <tr><td>Estimated Squad fees</td><td>−${esc(fmtMoney(d.ngn?.estimatedSquadFees ?? 0, 'NGN'))}</td></tr>
+      <tr><td>Estimated net NGN</td><td><strong>${esc(fmtMoney(d.ngn?.estimatedNet ?? 0, 'NGN'))}</strong></td></tr>
+      </tbody></table>
+      <p class="small">${esc(d.ngn?.feeBasis || 'Fees are estimates only.')}</p>
+      <p class="small">Virtual accounts: ${esc(d.virtualAccounts?.status || 'not_yet_available')} (${esc(d.virtualAccounts?.assigned ?? 0)} assigned). ${esc(d.virtualAccounts?.note || '')}</p></div>
       <div class="card"><h3>Funnel (aggregate, no PII)</h3><table><tbody>${rows(d.funnel)}</tbody></table>
       <p class="small">Pricing→order ${esc(d.conversion?.pricingToOrderPct ?? '—')}% · Order→verified ${esc(d.conversion?.orderToVerifiedPct ?? '—')}% · Register→order ${esc(d.conversion?.registerToOrderPct ?? '—')}%</p></div>
       <div class="card"><h3>Waitlist interest / sources</h3><table><tbody>${rows(d.waitlistInterest)}</tbody></table>
@@ -47,8 +64,10 @@
     if (!r.ok) { el.textContent = 'No access to orders (payments permission) or load failed.'; return; }
     el.innerHTML = r.data.orders.length ? r.data.orders.map(o => `
       <div class="card" style="margin:10px 0"><strong>${esc(o.reference)}</strong> · ${esc(o.email)} · ${esc(o.plan)} ${esc(o.billing)} ·
-      ${fmtMoney(o.amount, o.currency)} · <span class="pill wait">${esc(o.status)}</span>
-      ${o.proof ? `<p class="small">Proof: ${esc(o.proof.sender_name)} paid ${esc(o.proof.amount_paid)} · ref ${esc(o.proof.transfer_reference)} · ${esc(o.proof.paid_at || '')} ${esc(o.proof.note || '')}</p>` : '<p class="small">No proof submitted yet.</p>'}
+      ${fmtMoney(o.amount, o.currency)} · <span class="pill wait">${esc(o.checkoutState || o.status)}</span>
+      ${o.paymentMethod ? '· ' + esc(o.paymentMethod) : ''}${o.squad ? ' · Squad ' + esc(o.squad.status) + (o.squad.channel ? '/' + esc(o.squad.channel) : '') : ''}
+      ${o.selar ? ' · Selar ' + esc(o.selar.status) + (o.selar.orderId ? ' ' + esc(o.selar.orderId) : '') : ''}
+      ${o.proof ? `<p class="small">Proof${o.proof.method ? ' (' + esc(o.proof.method) + ')' : ''}: ${esc(o.proof.sender_name)} paid ${esc(o.proof.amount_paid)} · ref ${esc(o.proof.transfer_reference)} · ${esc(o.proof.paid_at || '')} ${esc(o.proof.note || '')}</p>` : '<p class="small">No proof submitted yet.</p>'}
       ${o.status !== 'verified' ? `<div class="row"><input placeholder="review note" id="note-${esc(o.id)}">
         <button class="btn" data-verify="${esc(o.id)}">Verify + activate</button>
         <button class="btn ghost" data-reject="${esc(o.id)}">Reject</button></div>` : ''}

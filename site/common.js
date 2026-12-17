@@ -118,7 +118,7 @@ window.SEV = (() => {
     const here = location.pathname.replace(/\/+$/, '') || '/';
     const links = [
       ['/', '🏠 Home'], ['/chart', '📈 Chart'], ['/dashboard', '🧭 Dashboard'],
-      ['/#pricing', '💎 Pricing'], ['/#proof', '🧾 Proof'],
+      ['/#pricing', '💎 Pricing'], ['/#proof', '🧾 Proof'], ['/download', '⬇ Install app'],
     ];
     const burger = document.createElement('button');
     burger.id = 'sev-burger'; burger.type = 'button';

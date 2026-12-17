@@ -54,7 +54,7 @@ class TestNoLookahead(unittest.TestCase):
         self.assertEqual(result["trades"][0]["signal_epoch"], END)
 
     def test_future_mutation_does_not_change_past_trades(self):
-        future = [25250, 25300, 25380, 25350, 25200, 25050, 24950, 24880]
+        future = [25250, 25300, 25360, 25350, 25200, 25050, 24950, 24880]
         htf, mtf, ltf = demo_series(future)
         base = backtest_market("X", ["D1", "H4", "M15"], htf, mtf, ltf, warmup=5)
         # Append wildly different future bars after the TP already hit.
@@ -72,15 +72,15 @@ class TestNoLookahead(unittest.TestCase):
 class TestFillsAndCosts(unittest.TestCase):
     def test_pending_retest_fill_then_tp(self):
         htf, mtf, ltf = demo_series(
-            [25250, 25300, 25380, 25350, 25200, 25050, 24950, 24880, 24850])
+            [25250, 25300, 25360, 25350, 25200, 25050, 24950, 24880, 24850])
         result = backtest_market("X", ["D1", "H4", "M15"], htf, mtf, ltf,
                                  warmup=5, spread_bps=0, slippage_bps=0, fee_r=0)
         trade = result["trades"][0]
         self.assertEqual(trade["outcome"], "tp-hit")
-        self.assertAlmostEqual(trade["r"], 24.2, delta=0.05)  # alerted RR
+        self.assertAlmostEqual(trade["r"], 25.4, delta=0.05)  # alerted RR
 
     def test_costs_reduce_r(self):
-        future = [25250, 25300, 25380, 25350, 25200, 25050, 24950, 24880]
+        future = [25250, 25300, 25360, 25350, 25200, 25050, 24950, 24880]
         htf, mtf, ltf = demo_series(future)
         free = backtest_market("X", ["D1", "H4", "M15"], htf, mtf, ltf,
                                warmup=5, spread_bps=0, slippage_bps=0, fee_r=0)
@@ -92,7 +92,7 @@ class TestFillsAndCosts(unittest.TestCase):
 
     def test_same_candle_entry_sl_tp_counts_sl_first(self):
         htf, mtf, ltf = demo_series()
-        # One huge candle touching entry (25367), SL (25387) and DOL (24883).
+        # One huge candle touching entry (25350), SL (~25368) and DOL (24883).
         ltf.append(Candle(datetime.fromtimestamp(END, timezone.utc).isoformat(),
                           25210, 25400, 24800, 25000, 100))
         result = backtest_market("X", ["D1", "H4", "M15"], htf, mtf, ltf,

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<title>Offline — SEV Radar</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SEV Radar">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="wrap" style="max-width:640px;padding-top:64px">
+<div class="eyebrow">SEV Radar</div>
+<h1>You're offline.</h1>
+<p class="lede">The app shell is saved on this device, but prices, candles and alerts need a connection — nothing here is live right now, and no stale price will be shown as live.</p>
+<p class="small">Reconnect, then reload. Your account, plan and journal are stored server-side and will be exactly as you left them.</p>
+<div class="cta">
+<button class="btn" type="button" onclick="location.reload()">Reload</button>
+<a class="btn ghost" href="/download">Install help</a>
+</div>
+</main>
+<script src="/pwa.js" defer></script>
+</body>
+</html>

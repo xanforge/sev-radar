@@ -29,6 +29,14 @@
       "destination": "/api/handler?__sev_path=:path*"
     },
     {
+      "source": "/checkout/:orderId",
+      "destination": "/checkout.html"
+    },
+    {
+      "source": "/checkout",
+      "destination": "/checkout.html"
+    },
+    {
       "destination": "/dashboard.html",
       "source": "/dashboard"
     },
@@ -55,6 +63,47 @@
     {
       "source": "/pricing",
       "destination": "/index.html"
+    },
+    {
+      "source": "/download",
+      "destination": "/download.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        }
+      ]
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
+    },
+    {
+      "source": "/icons/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
     }
   ]
 }

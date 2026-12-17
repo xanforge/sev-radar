@@ -20,8 +20,10 @@ class TestSevRadar(unittest.TestCase):
         self.assertIn(sig.bias_method, ("storyline+CRT", "storyline", "CRT"))
         self.assertEqual(sig.grade, "A")
         self.assertEqual(sig.entry_model, "QM")
-        self.assertAlmostEqual(sig.entry, 25367.33, places=2)
-        self.assertAlmostEqual(sig.stop_loss, 25387.33, places=2)
+        # QM entry = left-shoulder body line, SL beyond shoulder wick
+        # (EURGBP/XAUUSD correction), not shoulder wick / head.
+        self.assertAlmostEqual(sig.entry, 25350.0, places=2)
+        self.assertAlmostEqual(sig.stop_loss, 25368.37, places=2)
         self.assertAlmostEqual(sig.take_profit, 24883.43, places=2)
         self.assertGreater(sig.rr, 20)
         self.assertIsNotNone(sig.engulfing_zone)
