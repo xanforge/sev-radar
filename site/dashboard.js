@@ -121,9 +121,9 @@
       <span class="small">${esc(new Date(o.createdAt).toLocaleString())}</span>
       <p><a class="btn ghost" href="${esc(o.checkoutPath || ('/checkout/' + o.id))}">${o.receiptAvailable ? 'View receipt' : 'Open checkout'}</a></p>
       ${o.reviewNote ? `<p class="small">Admin note: ${esc(o.reviewNote)}</p>` : ''}
-      ${['awaiting_payment', 'awaiting_payment_details'].includes(o.status) && o.currency === 'NGN' ? `
-      <p><button class="btn squad-pay" data-id="${esc(o.id)}" ${squadConfigured ? '' : 'disabled'}>Pay with Squad (card / transfer / USSD)</button>
-      <span class="small">${squadConfigured ? 'Hosted checkout; access activates after server-side verification. Education only, no profit promises.' : 'Squad checkout not configured yet — use bank transfer + proof below.'}</span></p>` : ''}
+      ${squadConfigured && ['awaiting_payment', 'awaiting_payment_details'].includes(o.status) && o.currency === 'NGN' ? `
+      <p><button class="btn squad-pay" data-id="${esc(o.id)}">Pay with Squad (card / transfer / USSD)</button>
+      <span class="small">Hosted checkout; access activates after server-side verification. Education only, no profit promises.</span></p>` : ''}
       ${['awaiting_payment', 'awaiting_payment_details', 'proof_submitted'].includes(o.status) ? `
       <form class="proof-form" data-id="${esc(o.id)}">
         <div class="row">

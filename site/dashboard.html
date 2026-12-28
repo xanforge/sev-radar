@@ -18,8 +18,8 @@
 <link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)" href="/icons/splash-2048x2732.png">
 </head>
 <body>
-<header><div class="wrap"><nav><div class="logo">SEV<span>●</span>RADAR</div>
-<div class="links"><a href="/">Home</a><a href="/chart">Chart</a><a href="/#pricing">Pricing</a><a href="/admin" id="admin-link" style="display:none">Admin</a><a href="#" id="logout">Log out</a></div></nav></div></header>
+<header><div class="wrap"><nav><a class="logo" href="/" aria-label="SEV Radar home">SEV<span>●</span>RADAR</a>
+<div class="links"><a href="/chart">Chart</a><a href="/#pricing">Pricing</a><a href="/admin" id="admin-link" style="display:none">Admin</a><a href="#" id="logout">Log out</a></div></nav></div></header>
 <main class="wrap">
 <section>
 <h2>Dashboard</h2>
@@ -40,18 +40,18 @@
 <section id="referral-section">
 <h2>Referral — +7 days each</h2>
 <p class="sub" id="referral-rule">Loading your referral link…</p>
-<div class="row" style="max-width:640px"><input id="referral-link" readonly value="">
+<div class="row" style="max-width:640px"><input id="referral-link" readonly value="" aria-label="Your referral link">
 <button class="btn ghost" id="copy-referral" style="flex:0 0 auto">Copy link</button></div>
 <p class="small" id="referral-stats"></p>
 </section>
 
 <section id="buy-section">
 <h2>Buy / renew</h2>
-<p class="sub">Create an order, then pay on your SEV Radar checkout page: Squad card/transfer/USSD for NGN when configured, or manual transfer + proof as fallback. Squad activates after server-side verification; manual activates after admin statement review. Never BVN or card details on this site.</p>
+<p class="sub">Create an order, then pay on the checkout page: NGN via Selar hosted checkout (submit your Selar order ID after paying), other currencies via Grey transfer + proof. Activation is manual after verification. Never BVN or card details on this site.</p>
 <div class="row" style="max-width:760px">
-<select id="plan"><option value="radar">Radar</option><option value="pro">Radar Pro</option></select>
-<select id="billing"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select>
-<select id="currency"><option value="NGN">NGN (₦ bank transfer)</option><option value="USD">USD ($ Grey)</option><option value="EUR">EUR (€ Grey)</option><option value="GBP">GBP (£ Grey)</option></select>
+<select id="plan" aria-label="Plan"><option value="radar">Radar</option><option value="pro">Radar Pro</option></select>
+<select id="billing" aria-label="Billing period"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select>
+<select id="currency" aria-label="Currency"><option value="NGN">NGN (₦ bank transfer)</option><option value="USD">USD ($ Grey)</option><option value="EUR">EUR (€ Grey)</option><option value="GBP">GBP (£ Grey)</option></select>
 </div>
 <p class="small" id="price-preview"></p>
 <button class="btn" id="create-order">Create order</button>
@@ -64,7 +64,7 @@
 <h2>Have an activation code?</h2>
 <p class="sub">If admin gave you a code after payment (or as a comp), redeem it here. Codes are one-time unless stated otherwise.</p>
 <div class="row" style="max-width:520px">
-<input id="code" placeholder="SEV-XXXX-XXXX-XXXX" autocomplete="off">
+<input id="code" aria-label="Activation code" placeholder="SEV-XXXX-XXXX-XXXX" autocomplete="off">
 <button class="btn" id="redeem" style="flex:0 0 auto">Redeem</button>
 </div>
 </section>

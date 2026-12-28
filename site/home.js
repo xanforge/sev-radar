@@ -13,7 +13,7 @@
     ['Win rate', d.sample_too_small || d.winRate == null ? 'Not quoted yet' : Math.round(d.winRate * 100) + '%'],
   ];
   document.getElementById('stats-grid').innerHTML = cards.map(([k, v]) =>
-    `<div class="card"><h3>${esc(k)}</h3><div class="price">${esc(v)}</div></div>`).join('');
+    `<div class="card stat-card"><h3>${esc(k)}</h3><div class="stat-num">${esc(v)}</div></div>`).join('');
 
   // Plans
   let plans = [];
@@ -32,7 +32,7 @@
       <p class="small">${esc(p.tagline)} · per ${billing === 'monthly' ? 'month' : 'quarter (90 days)'}${perMonth} · no auto-renew</p>
       <ul>${p.features.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
       ${p.id === 'free'
-        ? '<a class="btn ghost" href="/chart">Open free chart</a> <a class="btn ghost" href="https://t.me/BlxkheartedSEV" target="_blank" rel="noopener">Public proof</a>'
+        ? '<a class="btn ghost" href="/chart">Open free chart</a>'
         : `<a class="btn" data-plan="${esc(p.id)}" href="/dashboard?plan=${esc(p.id)}&billing=${billing}&currency=${cur}">Choose ${esc(p.name)}</a>
            <p class="small">Or <a href="/login?mode=register" data-trial="1">start the 7-day free trial</a> first — no card.</p>`}
       </div>`;

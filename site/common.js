@@ -106,25 +106,27 @@ window.SEV = (() => {
       '#sev-nav-drawer .sev-nav-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}' +
       '#sev-nav-drawer .sev-nav-logo{font-weight:800;letter-spacing:.06em}' +
       '#sev-nav-drawer .sev-nav-logo span{color:#ff3355}' +
-      '#sev-nav-close{width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:transparent;color:inherit;font-size:20px;cursor:pointer}' +
+      '#sev-nav-close{width:44px;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:transparent;color:inherit;font-size:20px;cursor:pointer}' +
       '#sev-nav-drawer nav{display:flex;flex-direction:column;gap:6px;overflow-y:auto}' +
       '#sev-nav-drawer nav a{display:flex;align-items:center;gap:10px;padding:13px 14px;border-radius:12px;color:#e8ecf4;text-decoration:none;font-size:16px;border:1px solid transparent}' +
       '#sev-nav-drawer nav a:hover,#sev-nav-drawer nav a:focus-visible{background:rgba(255,255,255,.07)}' +
       '#sev-nav-drawer nav a.active{background:rgba(255,51,85,.14);border-color:rgba(255,51,85,.45)}' +
       '#sev-nav-drawer .sev-nav-foot{margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);font-size:12px;color:#9aa4b5}' +
-      '@media (min-width:900px){#sev-burger{top:14px;right:18px}}';
+      '@media (min-width:861px){#sev-burger{display:none}}' +
+      '@media (prefers-reduced-motion:reduce){#sev-nav-drawer,#sev-nav-backdrop{transition:none}}';
     document.head.appendChild(style);
 
     const here = location.pathname.replace(/\/+$/, '') || '/';
     const links = [
-      ['/', '🏠 Home'], ['/chart', '📈 Chart'], ['/dashboard', '🧭 Dashboard'],
-      ['/#pricing', '💎 Pricing'], ['/#proof', '🧾 Proof'], ['/download', '⬇ Install app'],
+      ['/', 'Home'], ['/chart', 'Chart'], ['/dashboard', 'Dashboard'],
+      ['/#pricing', 'Pricing'], ['/#proof', 'Proof'], ['/download', 'Install app'],
     ];
     const burger = document.createElement('button');
     burger.id = 'sev-burger'; burger.type = 'button';
     burger.setAttribute('aria-label', 'Open navigation menu');
     burger.setAttribute('aria-haspopup', 'true');
     burger.setAttribute('aria-expanded', 'false');
+    burger.setAttribute('aria-controls', 'sev-nav-drawer');
     burger.textContent = '☰';
     const backdrop = document.createElement('div');
     backdrop.id = 'sev-nav-backdrop';
@@ -136,10 +138,10 @@ window.SEV = (() => {
       '<button id="sev-nav-close" type="button" aria-label="Close navigation menu">✕</button></div>' +
       '<nav>' + links.map(([href, label]) =>
         `<a href="${href}"${href === here ? ' class="active" aria-current="page"' : ''}>${label}</a>`).join('') +
-      '<a href="/admin" id="sev-nav-admin" style="display:none">🛠 Admin</a>' +
-      '<a href="/login" id="sev-nav-login">🔐 Login</a>' +
-      '<a href="/login?mode=register" id="sev-nav-register">✨ Register</a>' +
-      '<a href="#" id="sev-nav-logout" style="display:none">🚪 Log out</a>' +
+      '<a href="/admin" id="sev-nav-admin" style="display:none">Admin</a>' +
+      '<a href="/login" id="sev-nav-login">Login</a>' +
+      '<a href="/login?mode=register" id="sev-nav-register">Register</a>' +
+      '<a href="#" id="sev-nav-logout" style="display:none">Log out</a>' +
       '</nav><div class="sev-nav-foot">SEV Radar by Blxkhearted Xvn · Education only — not financial advice.</div>';
     document.body.append(burger, backdrop, drawer);
 

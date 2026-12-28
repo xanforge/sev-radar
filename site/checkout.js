@@ -142,12 +142,12 @@
           ? `<a class="btn" href="${esc(selar.checkoutUrl)}" target="_blank" rel="noopener">Pay ${fmtMoney(s.amount, s.currency)} with Selar</a>`
           : `<button class="btn" disabled>Pay ${fmtMoney(s.amount, s.currency)} with Selar</button>`}
       </div>
-      <div class="method-box">
+      ${squad.available ? `<div class="method-box">
         <strong>${esc(squad.label)}</strong>
         <p class="small">${esc(squad.note)}</p>
-        <button class="btn" id="squad-pay" ${squad.available ? '' : 'disabled'}>Pay ${fmtMoney(s.amount, s.currency)} with Squad</button>
+        <button class="btn" id="squad-pay">Pay ${fmtMoney(s.amount, s.currency)} with Squad</button>
         ${squad.configured && squad.mode !== 'live' ? '<p class="small">Squad is in sandbox/test mode.</p>' : ''}
-      </div>
+      </div>` : ''}
       <div class="method-box">
         <strong>${esc(manual.label)}</strong>
         <p class="small">${esc(manual.note)}</p>
